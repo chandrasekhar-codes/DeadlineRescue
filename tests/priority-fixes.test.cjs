@@ -1,6 +1,6 @@
 const {test}=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs');const vm=require('node:vm');
 const sourcePath=fs.existsSync(__dirname+'/../dist/index.html')?__dirname+'/../dist/index.html':__dirname+'/../index.html';const html=fs.readFileSync(sourcePath,'utf8');
-const script=html.match(/<script>([\s\S]*?)<\/script>/)[1];
+const script=fs.readFileSync(require('node:path').join(require('node:path').dirname(sourcePath),'app.js'),'utf8');
 function boot(options={}){
  const elements=new Map();let writes=0,notices=0,confirmations=0;const timers=[],listeners={};
  const classList=()=>({add(){},remove(){},toggle(){},contains(){return false}});
