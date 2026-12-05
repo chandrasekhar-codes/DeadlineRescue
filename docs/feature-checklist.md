@@ -1,4 +1,6 @@
-# Feature checklist: status and reasons
+# Original MVP feature checklist
+
+The statuses below describe the assignment release. The [current feature list](../README.md#features) covers later additions, including accounts and cloud sync.
 
 Status key: Done = implemented in the inspected source; Partial = works within a stated limitation or still needs user validation; Cut = intentionally excluded. Source review and the supplied recording do not replace a full device test.
 
@@ -15,9 +17,7 @@ Status key: Done = implemented in the inspected source; Partial = works within a
 | Progress insights | Done | Existing completion and category summaries are retained; visible in the demo. Supporting feature beyond the core journey. |
 | Backup export/import | Done | JSON download, import checks and restore handlers exist. Manual round-trip testing has not been recorded. |
 | Browser notifications | Partial | Requires browser permission and the page to remain open. Closed-page alerts are excluded. |
-| Public deployment | Done | Sites reports active status with public access. Hosting provider acceptance depends on course rules. |
+| Public deployment | Done | The public website was published separately from the repository. |
 | Automatic WhatsApp access | Cut | The MVP accepts pasted messages only; no account connection or chat scanning. |
 | Accounts, cloud sync, collaboration | Cut | Excluded to keep the browser-local MVP small. |
 | Automatic GitHub deployment | Cut | Repository stores source; updates to the live Site require separate publication. |
-
-No feature changes were made solely for this assignment pack. Existing progress and backup tools are documented as supporting features; no new scope was added.

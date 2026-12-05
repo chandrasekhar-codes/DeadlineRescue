@@ -1,4 +1,6 @@
-# One-page product brief
+# Original product brief and implementation plan
+
+This document records the original browser-local assignment scope. See the [README](../README.md) for the current product, which adds Google sign-in, cloud sync, and weekly planning.
 
 ## One-line scope
 
@@ -23,7 +25,7 @@ Open the dashboard → paste an announcement in Message capture → extract sugg
 
 ## Technology and data choice
 
-HTML defines the screens and forms; CSS provides the layout and responsive rules; JavaScript manages tasks, parsing and views. localStorage saves data in the current browser. GitHub stores the source, and ChatGPT Sites hosts the public app. No backend, account system, database service or paid AI API is required for this local-data scope.
+HTML defines the screens and forms; CSS provides the layout and responsive rules; JavaScript manages tasks, parsing and views. localStorage saves data in the current browser. The source lives in this repository, and the public app is published separately. The original MVP was designed around browser-local storage.
 
 ## Reference wireframe
 
@@ -39,9 +41,9 @@ This is a text wireframe reflecting the existing interface; the supplied demo pr
 
 A first-time user can save one deadline from a pasted message and mark it complete without help. Automatic WhatsApp access, cloud sync, collaboration, and alerts while the page is closed are outside this MVP.
 
-# Agent implementation plan and file guide
+## Implementation plan and file guide
 
-Plan status: This implementation plan is prepared now to explain and reproduce the existing MVP. It is not presented as evidence that a plan was approved before coding.
+This retrospective plan explains how the original MVP was implemented.
 
 | Step | Implementation task | Acceptance check |
 | --- | --- | --- |
@@ -57,9 +59,9 @@ Plan status: This implementation plan is prepared now to explain and reproduce t
 
 | File / section | Plain-language explanation |
 | --- | --- |
-| index.html: HTML | Defines the buttons, cards, navigation, forms and screen sections. |
-| index.html: CSS | Controls colors, spacing and layout, with breakpoints for smaller screens. |
-| index.html: JavaScript | Stores the data model and reacts to clicks; updates the interface after changes. |
+| `dist/index.html` | Defines the buttons, cards, navigation, forms and screen sections. |
+| `dist/style.css` | Controls colors, spacing and layout, with breakpoints for smaller screens. |
+| `dist/app.js` | Stores the data model and reacts to clicks; updates the interface after changes. |
 | parseMessage() | Uses text patterns to suggest a date, time, category and URL. It is rule-based extraction, not an AI model. |
 | saveForm(), save() | Validate form entries, update tasks/resources and write browser storage. |
 | render(), renderCalendar() | Rebuild the dashboard, lists, progress summaries and month grid from saved data. |
