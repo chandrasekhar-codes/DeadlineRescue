@@ -6,6 +6,7 @@ import '@/styles/clean-layout.css';
 import '@/styles/card-hover.css';
 import '@/styles/workspace-layout.css';
 import '@/styles/controls-motion.css';
+import '@/styles/vibrant-theme.css';
 import {AuthComponent} from '@/components/ui/sign-up';
 const pages=['dashboard','tasks','calendar','capture','resources','insights','settings'];
 const icon=(body:React.ReactNode)=><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{body}</svg>;

@@ -1,0 +1,119 @@
+/* Status colors are independent of the ambient palette. */
+body {
+  --success-card: #e0f7ec;
+  --success-edge: #439c71;
+  --success-ink: #175238;
+  --soon-card: #fff3c2;
+  --soon-edge: #b68718;
+  --soon-ink: #65480a;
+  --panic-card: #ffe2e8;
+  --panic-edge: #c24a63;
+  --panic-ink: #842642;
+}
+
+body[data-ambient="day"] {
+  --bg: #eff3ff;
+  --primary: #4c3bbc;
+  --primary-dark: #38298d;
+  --light: #e9e5ff;
+  --glow-a: #83c9ffd1;
+  --glow-b: #ad90f5a6;
+  --glow-c: #76dfc68c;
+  --glass-border: #7779ba42;
+  --glow-banner: #d9ddff;
+}
+
+body[data-ambient="evening"] {
+  --bg: #fff3ed;
+  --primary: #8a3e69;
+  --primary-dark: #6d2d50;
+  --light: #fbe6f1;
+  --glow-a: #ffbc9bb3;
+  --glow-b: #dd92c873;
+  --glow-c: #ffd47b91;
+  --glow-banner: #ffdec9;
+}
+
+body[data-ambient="night"] {
+  --bg: #151c35;
+  --primary: #c2b8ff;
+  --primary-dark: #d6ceff;
+  --light: #373367;
+  --glow-a: #435eb073;
+  --glow-b: #7e4db85e;
+  --glow-c: #27837d49;
+  --glow-banner: #39346e;
+  --success-card: #193b33;
+  --success-edge: #6cd7a5;
+  --success-ink: #b7f5d5;
+  --soon-card: #443619;
+  --soon-edge: #e6bb5e;
+  --soon-ink: #ffe4a1;
+  --panic-card: #482437;
+  --panic-edge: #f089a5;
+  --panic-ink: #ffd2de;
+}
+
+@media (forced-colors: none) {
+  .brand-mark {
+    background: linear-gradient(145deg, #6c56d6, #4433a2);
+  }
+
+  .brand-wordmark span { color: var(--primary); }
+  .stat-main { color: var(--primary); }
+  .banner {
+    background: linear-gradient(135deg, var(--glass-bg), var(--glow-banner, var(--light)));
+  }
+
+  .taskitem[data-urgency-task].is-complete,
+  .matrix-card:has(> .taskitem.is-complete),
+  .calentry.completed {
+    --status-card: var(--success-card);
+    --status-edge: var(--success-edge);
+    --status-ink: var(--success-ink);
+  }
+
+  .taskitem[data-urgency-task]:is(.urgency-48, .urgency-24, .urgency-6),
+  .matrix-card:has(> .taskitem:is(.urgency-48, .urgency-24, .urgency-6)),
+  .calentry:is(.urgency-48, .urgency-24, .urgency-6) {
+    --status-card: var(--soon-card);
+    --status-edge: var(--soon-edge);
+    --status-ink: var(--soon-ink);
+  }
+
+  /* Panic mode takes precedence over the ordinary due-soon tint. */
+  .panic #allTasks .taskitem[data-urgency-task]:not(.is-complete) {
+    --status-card: var(--panic-card);
+    --status-edge: var(--panic-edge);
+    --status-ink: var(--panic-ink);
+  }
+
+  .taskitem[data-urgency-task]:is(.is-complete, .urgency-48, .urgency-24, .urgency-6),
+  .matrix-card:has(> .taskitem:is(.is-complete, .urgency-48, .urgency-24, .urgency-6)),
+  .panic #allTasks .taskitem[data-urgency-task]:not(.is-complete) {
+    background: linear-gradient(125deg, var(--status-card), color-mix(in srgb, var(--status-card) 45%, var(--paper)));
+    border-color: color-mix(in srgb, var(--status-edge) 50%, var(--glass-border));
+    box-shadow: inset 3px 0 var(--status-edge), var(--glass-inset);
+    --horizon-fill: var(--status-edge);
+  }
+
+  /* The matrix wrapper is the card; keep the nested task surface transparent. */
+  .matrix-card > .taskitem[data-urgency-task] {
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+  }
+
+  .taskitem[data-urgency-task] :is(.urgency-label, .countdown) {
+    color: var(--status-ink, var(--muted));
+  }
+
+  .taskitem .tag:is(.success, .soon),
+  .panic #allTasks .taskitem .tag,
+  .calentry:is(.completed, .urgency-48, .urgency-24, .urgency-6) {
+    color: var(--status-ink, var(--ink));
+    background: var(--status-card, var(--light));
+  }
+
+  .panic #panicModeBtn { color: var(--panic-ink); background: var(--panic-card); border-color: var(--panic-edge); }
+}
