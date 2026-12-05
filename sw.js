@@ -1,4 +1,4 @@
-const CACHE='deadline-rescue-integrations-v2';
+const CACHE='deadline-rescue-ambient-v3';
 const ASSETS=['./','./index.html','./style.css','./app.js'];
 self.addEventListener('install',event=>{event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(ASSETS)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',event=>{event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('deadline-rescue-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
