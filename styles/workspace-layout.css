@@ -1,0 +1,57 @@
+/* Task disclosures keep their native marker and occupy one row in the task body. */
+.task-tools {
+  display: block;
+  max-inline-size: 100%;
+}
+
+.task-tools > summary {
+  display: list-item;
+  overflow-wrap: anywhere;
+}
+
+.task-tools[open] > .task-tool-items {
+  margin-top: .35rem;
+}
+
+.task-tools > summary:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+.tasktitle,
+.resourceinfo strong,
+.weekly-list li,
+.profile-identity,
+.settings-row > div {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 760px) {
+  /* Anchor the menu to the button rather than floating over the search row. */
+  .topbar .profile-popover {
+    top: calc(100% + 8px);
+    right: 0;
+    width: min(19rem, calc(100vw - 64px));
+    max-height: min(24rem, calc(100dvh - 10rem));
+    overscroll-behavior: contain;
+  }
+
+  .task-tool-items .btn {
+    flex: 1 1 7rem;
+  }
+
+  .resourceitem {
+    flex-wrap: wrap;
+  }
+
+  .resourceinfo {
+    flex: 1 1 7rem;
+  }
+
+  .resourceitem > .item-actions {
+    width: auto;
+    margin-inline-start: auto;
+  }
+}

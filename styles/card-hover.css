@@ -1,19 +1,23 @@
-/* Treat visual surfaces as cards without making them look clickable. */
+/* The hover treatment belongs to individual cards, not their layout wrappers. */
 @media (hover: hover) and (pointer: fine) {
-  :is(.entry-card,.panel,.stat,.tablecard,.taskitem,.resourceitem,.notice,.banner,.preview,.calday,.matrix-quadrant,.insightbox,.heatday,.settings-row,.empty,.topbar):hover:not(:focus-visible) {
-    outline: 1px solid color-mix(in srgb,var(--primary) 40%,transparent);
+  :where(.entry-screen > div.entry-card, .stat, .taskitem, .resourceitem, .insightbox):not(:focus-visible) {
+    outline: 1px solid transparent;
     outline-offset: -1px;
   }
 
-  @media (prefers-reduced-motion: no-preference) {
-    :is(.entry-card,.panel,.stat,.tablecard,.taskitem,.resourceitem,.notice,.banner,.preview,.calday,.matrix-quadrant,.insightbox,.heatday,.settings-row,.empty) {
-      transition: scale 160ms ease-out, outline-color 160ms ease-out,
-        background-color 200ms ease, border-color 200ms ease, box-shadow 200ms ease;
-    }
+  :where(.entry-screen > div.entry-card, .stat, .taskitem, .resourceitem, .insightbox):hover:not(:focus-visible) {
+    outline-color: color-mix(in srgb, var(--primary) 55%, transparent);
+  }
 
-    /* Only the innermost hovered surface lifts. Keep matrix drop targets fixed while dragging. */
-    :is(.entry-card,.panel,.stat,.tablecard,.taskitem,.resourceitem,.notice,.banner,.preview,.calday,.matrix-quadrant,.insightbox,.heatday,.settings-row,.empty):hover:not(:has(:is(.entry-card,.panel,.stat,.tablecard,.taskitem,.resourceitem,.notice,.banner,.preview,.calday,.matrix-quadrant,.insightbox,.heatday,.settings-row,.empty):hover)):not(.drop-ready,.dragging) {
-      scale: 1.008;
+  @media (prefers-reduced-motion: no-preference) {
+    :where(.entry-screen > div.entry-card, .stat, .taskitem, .resourceitem, .insightbox) {
+      transition: outline-color 140ms ease-out;
     }
+  }
+}
+
+@media (forced-colors: active) and (hover: hover) {
+  :where(.entry-screen > div.entry-card, .stat, .taskitem, .resourceitem, .insightbox):hover:not(:focus-visible) {
+    outline-color: Highlight;
   }
 }
