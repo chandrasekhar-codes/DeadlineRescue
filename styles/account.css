@@ -1,0 +1,4 @@
+.account-glass {background:var(--panel,rgba(244,248,255,.92));color:inherit;font-family:inherit;border:1px solid currentColor;border-color:color-mix(in srgb,currentColor 15%,transparent);border-radius:1.25rem;padding:1.5rem;max-width:24rem;box-shadow:0 8px 32px #2639551a}.account-glass h2 {font-family:var(--font-display,inherit)}.account-glass p {margin:.75rem 0}.account-glass [role=status]:empty {display:none}
+#accountDialog {background:var(--panel,#eff4fb);color:var(--ink,#243750);font:inherit;border:1px solid #879db84f;border-radius:1.5rem;padding:1rem;width:min(25rem,calc(100% - 2rem));margin:auto;box-shadow:0 18px 56px #15274644}
+#accountDialog::backdrop {background:#14253d70;backdrop-filter:blur(4px)}
+#accountDialog form {display:flex;justify-content:flex-end;margin:0 0 .5rem}

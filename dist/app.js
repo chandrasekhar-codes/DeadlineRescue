@@ -60,7 +60,8 @@ function completionFeedback(id){if(motionAllowed()){for(const el of $$('[data-ur
 document.addEventListener('change',e=>{if(e.target.id==='ambientMode'&&['auto','day','evening','night'].includes(e.target.value)){comfort.ambient=e.target.value;saveComfort();applyAmbient()}if(e.target.id==='completionSound'){comfort.completionSound=e.target.checked;saveComfort();if(comfort.completionSound)completionChime()}});
 
 function updateStorageStatus(){const el=$('#storageStatus');el.classList.toggle('warning',!!storageWarning);$('#storageMessage').textContent=storageWarning||'Saved in this browser. Keep a backup before switching devices or clearing site data.';$('#recoveryBackupBtn').classList.toggle('hidden',unreadableBackup===null)}
-function persistWorkspace(next,replaceOriginal=false){if(storageBlocked&&!replaceOriginal){updateStorageStatus();return false}try{localStorage.setItem(STORE,JSON.stringify(next));storageWarning='';if(replaceOriginal){storageBlocked=false;unreadableBackup=null}updateStorageStatus();return true}catch(e){storageWarning='Changes stay in this session only because this browser could not save them. Export a backup before closing this page.';updateStorageStatus();return false}}
+let saveCloudWorkspace = () => false;
+function persistWorkspace(next,replaceOriginal=false){if(saveCloudWorkspace(next))return true;if(storageBlocked&&!replaceOriginal){updateStorageStatus();return false}try{localStorage.setItem(STORE,JSON.stringify(next));storageWarning='';if(replaceOriginal){storageBlocked=false;unreadableBackup=null}updateStorageStatus();return true}catch(e){storageWarning='Changes stay in this session only because this browser could not save them. Export a backup before closing this page.';updateStorageStatus();return false}}
 function save(){return persistWorkspace(data)}
 function toast(msg){const el=$('#toast');el.textContent=msg;el.classList.remove('hidden');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.add('hidden'),3600)}
 const PROFILE_STORE='deadline-rescue-profile-v1';
@@ -128,4 +129,108 @@ function download(name,text,type='application/json'){let blob=new Blob([text],{t
 document.addEventListener('click',e=>{let b=e.target.closest('button,[data-edit]');if(!b)return;if(b.id==='panicModeBtn'||b.hasAttribute('data-panic-start')){togglePanic();return}if(b.id==='listViewBtn'||b.id==='matrixViewBtn'){taskView=b.id==='matrixViewBtn'?'matrix':'list';taskPage=1;render();return}if(b.id==='profileButton'){toggleProfileMenu();return}if(b.id==='editProfileBtn'){openProfileEditor();return}if(b.id==='profileSettingsBtn'){closeProfileMenu();navigate('settings');const heading=$('#view-settings h1');heading.tabIndex=-1;heading.focus();return}if(b.id==='closeProfileEditor'||b.id==='cancelProfileEditor'){closeModal();return}if(b.dataset.taskPage){taskPage=Number(b.dataset.taskPage);renderTasks();return}if(b.dataset.resourcePage){resourcePage=Number(b.dataset.resourcePage);renderResources();return}if(b.id==='recoveryBackupBtn'&&unreadableBackup!==null){download('deadline-rescue-original-recovery.json',unreadableBackup);return}if(b.dataset.page){navigate(b.dataset.page);return}if(b.dataset.go){navigate(b.dataset.go);return}if(b.hasAttribute('data-add')){modalForm('task');return}if(b.dataset.edit){modalForm('task',b.dataset.edit);return}if(b.dataset.del){if(confirm('Delete this deadline?')){data.tasks=data.tasks.filter(t=>t.id!==b.dataset.del);const persisted=save();render();toast(persisted?'Deadline deleted':'Deleted for this session only. Export a backup to keep this change.')}return}if(b.dataset.openTask){let t=data.tasks.find(x=>x.id===b.dataset.openTask);if(t)openUrl(t.url);return}if(b.dataset.editResource){modalForm('resource',b.dataset.editResource);return}if(b.dataset.delResource){if(confirm('Delete this resource?')){data.resources=data.resources.filter(r=>r.id!==b.dataset.delResource);const persisted=save();render();toast(persisted?'Resource deleted':'Deleted for this session only. Export a backup to keep this change.')}return}if(b.dataset.openResource){let r=data.resources.find(x=>x.id===b.dataset.openResource);if(r)openUrl(r.url);return}if(b.id==='closeModal'||b.id==='cancelModal'){closeModal();return}if(b.id==='addResourceBtn'){modalForm('resource');return}if(b.id==='calendarPrev'){month--;if(month<0){month=11;year--}renderCalendar();return}if(b.id==='calendarNext'){month++;if(month>11){month=0;year++}renderCalendar();return}if(b.id==='calendarToday'){month=new Date().getMonth();year=new Date().getFullYear();renderCalendar();return}if(b.id==='analyzeBtn'){handleCaptured();return}if(b.id==='captureTaskBtn'&&captureResult){modalForm('task',null,captureResult);return}if(b.id==='captureResourceBtn'&&captureResult){modalForm('resource',null,{title:captureResult.title,category:captureResult.category==='Hackathon'?'Event':'Other',url:captureResult.url,notes:captureResult.notes});return}if(b.id==='requestAlerts'||b.id==='notifyBtn'){enableAlerts();return}if(b.id==='exportBtn'||b.id==='quickExportBackup'){download('deadline-rescue-backup-'+today+'.json',JSON.stringify(data,null,2));toast('Backup downloaded');return}if(b.id==='resetBtn'){if(confirm('Remove all locally saved deadlines and resources? This cannot be undone.')){data={tasks:[],resources:[]};const persisted=persistWorkspace(data,true);render();toast(persisted?'Workspace cleared':'Cleared for this session only. Browser storage was not changed.')}return}if(b.dataset.filter){filter=b.dataset.filter;taskPage=1;$$('#taskFilters .filter').forEach(x=>x.classList.toggle('active',x.dataset.filter===filter));render()}});
 document.addEventListener('change',e=>{let el=e.target;if(el.dataset.matrixPlacement){moveTask(el.dataset.matrixPlacement,el.value);return}if(el.matches('[data-check]')){let task=data.tasks.find(t=>t.id===el.dataset.check);if(task){task.done=el.checked;if(task.done){task.completedAt=Date.now();task.completedOnTime=task.completedAt<=dateAt(task.due,task.time).getTime()}else{delete task.completedAt;delete task.completedOnTime}const persisted=save();render();const restored=$$('[data-check]').find(x=>x.dataset.check===task.id);if(restored)restored.focus({preventScroll:true});if(task.done)completionFeedback(task.id);toast(persisted?(task.done?'Deadline complete. Nicely done.':'Task marked incomplete'):'Changed for this session only. Export a backup to keep this change.')}}if(['categoryFilter','sortOrder','resourceCategoryFilter'].includes(el.id)){taskPage=1;resourcePage=1;render()}if(el.id==='importFile'&&el.files[0]){let file=el.files[0];if(file.size>5e6){toast('Backup file is too large.');return}file.text().then(txt=>{let parsed=JSON.parse(txt);if(!validImport(parsed))throw Error('Invalid backup format');const next=normalizeWorkspace(parsed);if(confirm('Replace current workspace with imported backup? Export the current workspace first if you need to keep it.')){if(!persistWorkspace(next,true)){toast('Backup was not restored because this browser could not save it. Your current workspace is unchanged.');return}data=next;taskPage=1;resourcePage=1;render();toast('Backup restored')}}).catch(()=>toast('Backup rejected. Check dates, times, links, field lengths and duplicate IDs. Your current workspace is unchanged.'));el.value=''}});
 document.addEventListener('submit',e=>{if(e.target.id==='editorForm')saveForm(e);if(e.target.id==='profileEditorForm')saveProfile(e)});$('#globalSearch').addEventListener('input',()=>{clearTimeout(searchTimer);searchTimer=setTimeout(()=>{taskPage=1;resourcePage=1;if(!['tasks','resources'].includes(page))navigate('tasks');else render()},180)});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#modalRoot').classList.contains('hidden'))closeModal();if(e.key==='/'&&!['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName)&&!document.activeElement.isContentEditable){e.preventDefault();$('#globalSearch').focus()}});$('#modalRoot').addEventListener('click',e=>{if(e.target.id==='modalRoot')closeModal()});document.addEventListener('deadline:navigate',e=>{if(['dashboard','tasks','calendar','capture','resources','insights','settings'].includes(e.detail))navigate(e.detail)});function refreshDay(){applyAmbient();updateHorizons();today=localDay(new Date());$('#todayPill').textContent=new Date().toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short'})}refreshDay();if(needsInitialSave)save();render();noticeCheck();if(typeof navigator!=='undefined'&&'serviceWorker' in navigator){navigator.serviceWorker.register('./sw.js').catch(()=>{/* Local persistence still works if offline caching is unavailable. */})}setInterval(updateLiveUrgency,1000);setInterval(noticeCheck,15000);setInterval(()=>{refreshDay();if(document.visibilityState!=='hidden')render();noticeCheck()},60000);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){refreshDay();render();noticeCheck()}});
+function installAccountSync() {
+  const button = $('#accountButton');
+  const label = $('.profile-local-note');
+  let signedIn = false, revision = 0, pending = null, sending = false, paused = false;
+  let guestWorkspace, guestStorageStatus, sessionKey;
+  const status = message => { label.textContent = message; };
+  const session = (path, method = 'GET', payload) => fetch(path, {
+    method, cache:'no-store', credentials:'same-origin',
+    headers:{...(sessionKey ? {'X-Workspace-Session':sessionKey} : {}), ...(payload ? {'Content-Type':'application/json'} : {})},
+    ...(payload ? {body: JSON.stringify(payload)} : {})
+  });
+  async function flush() {
+    if (sending || paused || !pending) return;
+    sending = true;
+    const snapshot = pending;
+    try {
+      const response = await session('/api/workspace', 'PUT', {revision,workspace:snapshot});
+      if (response.status === 409 || response.status === 401) {
+        paused = true;
+        status(response.status === 409 ? 'Another device changed this workspace. Export a backup before reloading.' : 'Session expired. Export a backup before signing in again.');
+      } else if (!response.ok) {
+        status('Cloud save failed. Keep this tab open or export a backup.');
+      } else {
+        ({revision} = await response.json());
+        if (snapshot === pending) pending = null;
+        status(pending ? 'Saving to your account…' : 'Saved to your Google account');
+      }
+    } catch { status('Offline. Cloud save will retry when connected.'); }
+    finally {
+      sending = false;
+      if (!paused && pending && pending !== snapshot) void flush();
+    }
+  }
+  async function restore(firstLogin = false) {
+    button.disabled = true;
+    try {
+      const response = await session('/api/workspace');
+      if (response.status === 401 || response.status === 503) return;
+      if (!response.ok) throw new Error();
+      const cloud = await response.json();
+      if (cloud.workspace && !validImport(cloud.workspace)) throw new Error();
+      guestWorkspace = data;
+      guestStorageStatus = {storageWarning,storageBlocked,unreadableBackup};
+      sessionKey = cloud.session;
+      revision = cloud.revision;
+      signedIn = true;
+      storageBlocked = false;
+      unreadableBackup = null;
+      storageWarning = '';
+      const copyGuest = !cloud.workspace && firstLogin && !guestStorageStatus.storageBlocked
+        && (data.tasks.length || data.resources.length)
+        && window.confirm('Copy the deadlines and resources from this browser into your new Google workspace? Choose Cancel to start with an empty account.');
+      data = cloud.workspace ? normalizeWorkspace(cloud.workspace)
+        : copyGuest ? normalizeWorkspace(data) : {tasks:[],resources:[]};
+      button.textContent = 'Sign out of Google';
+      status('Saved to your Google account');
+      if (!cloud.workspace) persistWorkspace(data);
+      render();
+    } catch {
+      status('Could not load your cloud workspace. Your local deadlines are still available.');
+      if (firstLogin) toast('Could not load your cloud workspace.');
+    } finally { button.disabled = false; }
+  }
+  saveCloudWorkspace = workspace => {
+    if (!signedIn) return false;
+    pending = structuredClone(workspace);
+    if (!paused) status('Saving to your account…');
+    void flush();
+    return true;
+  };
+  button.addEventListener('click', async () => {
+    if (!signedIn) {
+      closeProfileMenu();
+      document.dispatchEvent(new Event('deadline:account-open'));
+      return;
+    }
+    if (pending || sending) { toast('Finish cloud saving or export a backup before signing out.'); return; }
+    button.disabled = true;
+    try {
+      const response = await session('/api/account/logout','POST');
+      if (!response.ok && response.status !== 401) throw new Error();
+      signedIn = false;
+      sessionKey = undefined;
+      data = guestWorkspace;
+      ({storageWarning,storageBlocked,unreadableBackup} = guestStorageStatus);
+      status('Saved on this device');
+      button.textContent = 'Sign in with Google';
+      closeProfileMenu(true);
+      render();
+    } catch { toast('Could not sign out. Try again when connected.'); }
+    finally { button.disabled = false; }
+  });
+  document.addEventListener('deadline:account-login',()=>void restore(true));
+  window.addEventListener('online',()=>void flush());
+  window.addEventListener('beforeunload',event=>{
+    if (!pending) return;
+    event.preventDefault();
+    event.returnValue = '';
+  });
+  setInterval(()=>void flush(),15000);
+  void restore();
+}
+
+if (typeof fetch === 'function' && document.querySelector('#accountDialog')) installAccountSync();
 })();
