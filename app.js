@@ -12,9 +12,9 @@ let data;
 try{const raw=localStorage.getItem(STORE);if(raw===null){data=initial();needsInitialSave=true}else{try{const parsed=JSON.parse(raw);if(!validImport(parsed))throw Error('Invalid saved workspace');data=normalizeWorkspace(parsed)}catch(e){data={tasks:[],resources:[]};storageBlocked=true;unreadableBackup=raw;storageWarning='Saved data could not be read. The original is preserved. Download it before restoring a valid backup. New changes stay in this session.'}}}catch(e){data={tasks:[],resources:[]};storageWarning='Browser storage is unavailable. Changes stay in this session only. Export a backup before closing this page.'}
 
 function makeSubtasks(text,previous=[]){const labels=text.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);if(labels.length>30)throw Error('Use at most 30 subtasks.');const used=new Set();return labels.map(title=>{if(title.length>100)throw Error('Subtask labels must be 100 characters or fewer.');const old=previous.find(x=>x.title===title&&!used.has(x.id));if(old)used.add(old.id);return {id:old?.id||uid(),title,done:old?.done||false}})}
-function validPlanning(t){return validReminderFields(t)&&(t.targetDate===undefined||t.targetDate===''||(isValidDate(t.targetDate)&&t.targetDate<=t.due))&&(t.completedAt===undefined||(typeof t.completedAt==='number'&&Number.isFinite(t.completedAt)&&t.completedAt>=0))&&(t.completedOnTime===undefined||typeof t.completedOnTime==='boolean')&&(t.subtasks===undefined||(Array.isArray(t.subtasks)&&t.subtasks.length<=30&&t.subtasks.every(x=>x&&validText(x.id,100,true)&&validText(x.title,100,true)&&typeof x.done==='boolean')&&new Set(t.subtasks.map(x=>x.id)).size===t.subtasks.length))}
-function planningFields(t){return {...reminderFields(t),targetDate:t.targetDate||'',subtasks:(t.subtasks||[]).map(x=>({id:x.id,title:x.title,done:x.done})),...(t.completedAt!==undefined?{completedAt:t.completedAt}:{}),...(t.completedOnTime!==undefined?{completedOnTime:t.completedOnTime}:{})}}
-function planningHtml(t,readonly=false){const sub=t.subtasks||[],n=sub.filter(x=>x.done).length;return `${t.targetDate?`<p class="target-label">Personal target: ${esc(dateNice(t.targetDate))}${!t.done&&t.targetDate<today?' · Target passed':''} <span class="muted">(official: ${esc(dateNice(t.due))})</span></p>`:''}${sub.length?`<div class="milestone-progress"><label>${n}/${sub.length} milestones complete <progress max="${sub.length}" value="${n}" aria-label="Milestones for ${esc(t.title)}"></progress></label><div class="micro-list">${sub.map(x=>`<label><input type="checkbox" data-subtask="${esc(x.id)}" data-parent="${esc(t.id)}" ${x.done?'checked':''} ${readonly?'disabled':''}> ${esc(x.title)}</label>`).join('')}</div></div>`:''}${readonly?'':`<div class="task-tools"><button type="button" class="btn secondary tiny" data-calendar-task="${esc(t.id)}" aria-label="Add ${esc(t.title)} to calendar">Add to calendar</button><button type="button" class="btn secondary tiny" data-share-task="${esc(t.id)}" aria-label="Share milestones for ${esc(t.title)}">Share milestones</button></div>`}`}
+function validPlanning(t){return validText(t.repeatSeries,50)&&validText(t.nextOccurrence,100)&&validReminderFields(t)&&(t.targetDate===undefined||t.targetDate===''||(isValidDate(t.targetDate)&&t.targetDate<=t.due))&&(t.completedAt===undefined||(typeof t.completedAt==='number'&&Number.isFinite(t.completedAt)&&t.completedAt>=0))&&(t.completedOnTime===undefined||typeof t.completedOnTime==='boolean')&&(t.subtasks===undefined||(Array.isArray(t.subtasks)&&t.subtasks.length<=30&&t.subtasks.every(x=>x&&validText(x.id,100,true)&&validText(x.title,100,true)&&typeof x.done==='boolean')&&new Set(t.subtasks.map(x=>x.id)).size===t.subtasks.length))}
+function planningFields(t){return {...reminderFields(t),...(t.repeatSeries?{repeatSeries:t.repeatSeries}:{}),...(t.nextOccurrence?{nextOccurrence:t.nextOccurrence}:{}),targetDate:t.targetDate||'',subtasks:(t.subtasks||[]).map(x=>({id:x.id,title:x.title,done:x.done})),...(t.completedAt!==undefined?{completedAt:t.completedAt}:{}),...(t.completedOnTime!==undefined?{completedOnTime:t.completedOnTime}:{})}}
+function planningHtml(t,readonly=false){const sub=t.subtasks||[],n=sub.filter(x=>x.done).length;return `${t.targetDate?`<p class="target-label">Personal target: ${esc(dateNice(t.targetDate))}${!t.done&&t.targetDate<today?' · Target passed':''} <span class="muted">(official: ${esc(dateNice(t.due))})</span></p>`:''}${sub.length?`<div class="milestone-progress"><label>${n}/${sub.length} milestones complete <progress max="${sub.length}" value="${n}" aria-label="Milestones for ${esc(t.title)}"></progress></label><div class="micro-list">${sub.map(x=>`<label><input type="checkbox" data-subtask="${esc(x.id)}" data-parent="${esc(t.id)}" ${x.done?'checked':''} ${readonly?'disabled':''}> ${esc(x.title)}</label>`).join('')}</div></div>`:''}${readonly?'':`<details class="task-tools"><summary>More actions</summary><div class="task-tool-items"><button type="button" class="btn secondary tiny" data-calendar-task="${esc(t.id)}" aria-label="Add ${esc(t.title)} to calendar">Add to calendar</button><button type="button" class="btn secondary tiny" data-share-task="${esc(t.id)}" aria-label="Share milestones for ${esc(t.title)}">Share milestones</button></div></details>`}`}
 function snapshotFor(t){const shared=planningFields(t);delete shared.reminderSent;delete shared.reminderMinutes;return {format:'deadline-rescue-accountability-v1',exportedAt:new Date().toISOString(),task:{id:t.id,title:t.title,due:t.due,time:t.time,done:t.done,...shared}}}
 function readSnapshot(x){if(x?.format!=='deadline-rescue-accountability-v1'||!x.task)throw Error('Not a milestone snapshot.');const t=x.task;if(!validImport({tasks:[t],resources:[]}))throw Error('Invalid milestone snapshot.');return normalizeWorkspace({tasks:[t],resources:[]}).tasks[0]}
 function openSnapshot(t){$('#toast').classList.add('hidden');modalReturnFocus=document.activeElement;$('#modalRoot').className='modalwrap';$('#modalRoot').innerHTML=`<section class="modal" id="snapshotDialog" role="dialog" aria-modal="true" aria-labelledby="snapshotTitle" tabindex="-1"><div class="modalheader"><h2 id="snapshotTitle">${esc(t.title)}</h2><button type="button" class="iconbtn" id="closeModal" aria-label="Close">✕</button></div><p>Read-only snapshot · ${t.done?'Completed':'In progress'}</p><p>Official deadline: ${esc(dueLabel(t))}</p>${planningHtml(t,true)}<p class="profile-help">This snapshot does not update automatically and does not change your workspace. Ask the owner for a fresh export.</p><button class="btn secondary" id="cancelModal">Close snapshot</button></section>`;$('#snapshotDialog').focus()}
@@ -103,18 +103,55 @@ function taskHtml(t){const [b,cls]=badge(t);return `<div class="taskitem ${urgen
 function resourceHtml(r){return `<div class="resourceitem"><div class="resourceicon">🔗</div><div class="resourceinfo"><strong>${esc(r.title)}</strong><small>${esc(r.category)}${r.notes?' · '+esc(r.notes).slice(0,75):''}</small></div>${r.url?`<button class="btn secondary tiny" data-open-resource="${esc(r.id)}">Open ↗</button>`:''}<button class="iconbtn" data-edit-resource="${esc(r.id)}" aria-label="Edit resource ${esc(r.title)}" title="Edit">✎</button><button class="iconbtn" data-del-resource="${esc(r.id)}" aria-label="Delete resource ${esc(r.title)}" title="Delete">✕</button></div>`}
 function renderPagination(id,total,current,kind){if(total<=PAGE_SIZE){$('#'+id).innerHTML='';return}const pages=Math.ceil(total/PAGE_SIZE);$('#'+id).innerHTML=`<button type="button" class="btn secondary" data-${kind}-page="${current-1}" ${current===1?'disabled':''}>Previous</button><span class="page-info" role="status">Showing ${(current-1)*PAGE_SIZE+1}-${Math.min(total,current*PAGE_SIZE)} of ${total} · Page ${current} of ${pages}</span><button type="button" class="btn secondary" data-${kind}-page="${current+1}" ${current===pages?'disabled':''}>Next</button>`}
 function render(){document.body.setAttribute('data-page',page);applyAmbient();updateAlertStatus();liveTaskIndex=new Map(data.tasks.map(t=>[t.id,t]));updateStorageStatus();if(page==='dashboard')renderDashboard();else if(page==='tasks')renderTasks();else if(page==='resources')renderResources();else if(page==='insights')renderInsights();else if(page==='calendar')renderCalendar()}
+function createWeeklyOccurrence(task, now = Date.now()) {
+  if (!task.repeatSeries || task.nextOccurrence) return false;
+  const next = dateAt(task.due, task.time);
+  const target = task.targetDate && dateAt(task.targetDate, '12:00');
+  do {
+    next.setDate(next.getDate() + 7);
+    if (target) target.setDate(target.getDate() + 7);
+  } while (next.getTime() <= now);
+  const due = localDay(next);
+  if (!isValidDate(due)) return false;
+  const id = task.repeatSeries + '-' + due;
+  if (data.tasks.some(item => item.id === id)) {
+    task.nextOccurrence = id;
+    return false;
+  }
+  const {completedAt,completedOnTime,nextOccurrence,...copy} = task;
+  task.nextOccurrence = id;
+  data.tasks.push({
+    ...copy, id, due, done:false, created:now, targetDate:target ? localDay(target) : '',
+    alerted:false, alertedFor:'', reminderSent:[],
+    subtasks:(task.subtasks || []).map(subtask=>({...subtask,done:false}))
+  });
+  return true;
+}
+function renderWeeklyPlan() {
+  const root = $('#weeklyPlan');
+  if (!root) return;
+  const now = Date.now();
+  const end = new Date(now);
+  end.setDate(end.getDate() + 7);
+  const due = data.tasks.filter(task => !task.done && dateAt(task.due,task.time).getTime() >= now && dateAt(task.due,task.time) < end)
+    .sort((a,b) => dateAt(a.due,a.time) - dateAt(b.due,b.time));
+  root.innerHTML = due.length ? '<ul class="weekly-list">' + due.slice(0,7).map(task =>
+    '<li><button type="button" class="textlink" data-edit="' + esc(task.id) + '">' + esc(task.title) + '</button><time>' + esc(dueLabel(task)) + '</time></li>'
+  ).join('') + '</ul>' + (due.length > 7 ? '<p>' + (due.length - 7) + ' more in Deadlines.</p>' : '')
+    : '<p>No unfinished deadlines due in the next seven days.</p>';
+}
 function renderDashboard(){let now=Date.now(),active=data.tasks.filter(t=>!t.done),soon=active.filter(t=>{let d=dateAt(t.due,t.time)-now;return d>=0&&d<=2*DAY}),overdue=active.filter(t=>dateAt(t.due,t.time)<now),done=data.tasks.length-active.length,rate=data.tasks.length?Math.round(done*100/data.tasks.length):0;$('#stat-active').textContent=active.length;$('#stat-soon').textContent=soon.length;$('#stat-done').textContent=done;$('#stat-resources').textContent=data.resources.length;$('#dashProgressText').textContent=rate+'%';$('#dashProgressBar').style.width=rate+'%';let ordered=[...active].sort((a,b)=>dateAt(a.due,a.time)-dateAt(b.due,b.time));$('#dashboardTasks').innerHTML=ordered.length?ordered.slice(0,5).map(taskHtml).join(''):'<div class="empty">🎉<b>You are all caught up!</b>Add a deadline to get started.</div>';$('#dashResources').innerHTML=data.resources.length?[...data.resources].sort((a,b)=>b.created-a.created).slice(0,4).map(resourceHtml).join(''):'<div class="empty">No saved links yet.</div>';}
 function renderTasks(){syncSmartControls();if(panicMode){renderPanic();return}if(taskView==='matrix'){renderMatrix();return}let now=Date.now();const search=$('#globalSearch').value.toLowerCase().trim();let tasks=data.tasks.filter(t=>[t.title,t.subject,t.category,t.notes,t.source,t.url].join(' ').toLowerCase().includes(search));tasks=tasks.filter(t=>filter==='all'||(filter==='completed'&&t.done)||(filter==='overdue'&&!t.done&&dateAt(t.due,t.time)<now)||(filter==='upcoming'&&!t.done&&dateAt(t.due,t.time)>=now));if($('#categoryFilter').value!=='all')tasks=tasks.filter(t=>t.category===$('#categoryFilter').value);let sort=$('#sortOrder').value;tasks.sort((a,b)=>sort==='new'?b.created-a.created:(dateAt(a.due,a.time)-dateAt(b.due,b.time))*(sort==='late'?-1:1));const count=tasks.length;taskPage=Math.min(Math.max(1,taskPage),Math.max(1,Math.ceil(count/PAGE_SIZE)));const visible=tasks.slice((taskPage-1)*PAGE_SIZE,taskPage*PAGE_SIZE);$('#allTasks').innerHTML=visible.length?visible.map(taskHtml).join(''):'<div class="empty">🔍<b>No deadlines found</b>Try another filter or add a task.</div>';;renderPagination('taskPagination',count,taskPage,'task');}
 function renderResources(){const search=$('#globalSearch').value.toLowerCase().trim();let rs=data.resources.filter(r=>[r.title,r.notes,r.category,r.url].join(' ').toLowerCase().includes(search));if($('#resourceCategoryFilter').value!=='all')rs=rs.filter(r=>r.category===$('#resourceCategoryFilter').value);rs.sort((a,b)=>b.created-a.created);const count=rs.length;resourcePage=Math.min(Math.max(1,resourcePage),Math.max(1,Math.ceil(count/PAGE_SIZE)));const visible=rs.slice((resourcePage-1)*PAGE_SIZE,resourcePage*PAGE_SIZE);$('#allResources').innerHTML=visible.length?visible.map(r=>`<div style="padding:0 18px">${resourceHtml(r)}</div>`).join(''):'<div class="empty">No resources found. Save a link from a class message.</div>';renderPagination('resourcePagination',count,resourcePage,'resource');}
-function renderInsights(){renderCompletionAnalytics();let now=Date.now(),active=data.tasks.filter(t=>!t.done),soon=active.filter(t=>{let d=dateAt(t.due,t.time)-now;return d>=0&&d<=2*DAY}),overdue=active.filter(t=>dateAt(t.due,t.time)<now),done=data.tasks.length-active.length,rate=data.tasks.length?Math.round(done*100/data.tasks.length):0;$('#i-total').textContent=data.tasks.length;$('#i-rate').textContent=rate+'%';$('#i-overdue').textContent=overdue.length;$('#i-week').textContent=active.filter(t=>{let d=dateAt(t.due,t.time)-now;return d>=0&&d<=7*DAY}).length;let cats=['Assignment','Quiz','Lab','Exam','Hackathon','Event','Other'],max=Math.max(1,...cats.map(c=>data.tasks.filter(t=>t.category===c).length));$('#categoryBars').innerHTML=cats.map(c=>{let n=data.tasks.filter(t=>t.category===c).length;return `<div class="barcol"><div style="font-weight:800;color:#59617d;margin-bottom:5px">${n}</div><div class="bar" style="height:${Math.max(4,Math.round(n/max*105))}px"></div>${esc(c)}</div>`}).join('');$('#workloadDetails').innerHTML=`<div class="insightbox"><b>${active.length}</b> active deadlines still need attention</div><div class="insightbox"><b style="color:#d95362">${overdue.length}</b> overdue deadline(s) to review</div><div class="insightbox"><b>${data.resources.length}</b> useful study resource(s) saved</div><div class="notice">Tip: prioritize overdue deadlines first, then work through the next 48 hours.</div>`;}
+function renderInsights(){renderWeeklyPlan();renderCompletionAnalytics();let now=Date.now(),active=data.tasks.filter(t=>!t.done),soon=active.filter(t=>{let d=dateAt(t.due,t.time)-now;return d>=0&&d<=2*DAY}),overdue=active.filter(t=>dateAt(t.due,t.time)<now),done=data.tasks.length-active.length,rate=data.tasks.length?Math.round(done*100/data.tasks.length):0;$('#i-total').textContent=data.tasks.length;$('#i-rate').textContent=rate+'%';$('#i-overdue').textContent=overdue.length;$('#i-week').textContent=active.filter(t=>{let d=dateAt(t.due,t.time)-now;return d>=0&&d<=7*DAY}).length;let cats=['Assignment','Quiz','Lab','Exam','Hackathon','Event','Other'],max=Math.max(1,...cats.map(c=>data.tasks.filter(t=>t.category===c).length));$('#categoryBars').innerHTML=cats.map(c=>{let n=data.tasks.filter(t=>t.category===c).length;return `<div class="barcol"><div style="font-weight:800;color:#59617d;margin-bottom:5px">${n}</div><div class="bar" style="height:${Math.max(4,Math.round(n/max*105))}px"></div>${esc(c)}</div>`}).join('');$('#workloadDetails').innerHTML=`<div class="insightbox"><b>${active.length}</b> active deadlines still need attention</div><div class="insightbox"><b style="color:#d95362">${overdue.length}</b> overdue deadline(s) to review</div><div class="insightbox"><b>${data.resources.length}</b> useful study resource(s) saved</div><div class="notice">Tip: prioritize overdue deadlines first, then work through the next 48 hours.</div>`;}
 function renderCalendar(){const root=$('#calendarGrid');$('#calendarTitle').textContent=new Date(year,month,1).toLocaleString('en-IN',{month:'long',year:'numeric'});const first=(new Date(year,month,1).getDay()+6)%7,max=new Date(year,month+1,0).getDate(),byDay=new Map();for(const t of data.tasks){if(!byDay.has(t.due))byDay.set(t.due,[]);byDay.get(t.due).push(t)}let cells=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(d=>`<div class="caldayname">${d}</div>`);for(let i=0;i<Math.ceil((first+max)/7)*7;i++){const d=new Date(year,month,i-first+1),key=localDay(d),events=byDay.get(key)||[];cells.push(`<div class="calday ${d.getMonth()===month?'':'faded'} ${key===today?'today':''}"><div class="calnum">${d.getDate()}</div>${events.slice(0,3).map(t=>`<button type="button" class="calentry ${t.done?'completed':dateAt(t.due,t.time)<Date.now()?'overdue':''}" data-edit="${esc(t.id)}" aria-label="Edit ${esc(t.title)}, due ${esc(dueLabel(t))}">${esc(t.title)}</button>`).join('')}${events.length>3?`<small>+${events.length-3} more in deadline list</small>`:''}</div>`)}root.innerHTML=cells.join('')}
 function navigate(next){page=next;document.body.setAttribute('data-page',page);$$('.nav').forEach(b=>b.classList.toggle('active',b.dataset.page===page));$$('.view').forEach(v=>v.classList.toggle('active',v.id==='view-'+page));$$('[data-go]').forEach(b=>b.classList.toggle('active',b.dataset.go===page));render();const heading=$('#view-'+page+' h1');if(heading){heading.tabIndex=-1;heading.focus({preventScroll:true})}window.scrollTo({top:0,behavior:'auto'})}
-function modalForm(type,id=null,defaults={}){$('#toast').classList.add('hidden');modalReturnFocus=document.activeElement;let isTask=type==='task',obj=isTask?data.tasks.find(t=>t.id===id):data.resources.find(r=>r.id===id);obj={...defaults,...obj};editing={type,id};const taskFields=`<div class="formgroup wide"><label for="fTitle">Deadline title *</label><input id="fTitle" class="field" required maxlength="140" value="${esc(obj.title||'')}" placeholder="e.g. Submit Python assignment"></div><div class="formgroup"><label for="fCategory">Category</label><select class="select" id="fCategory">${['Assignment','Quiz','Lab','Exam','Hackathon','Event','Other'].map(x=>`<option ${obj.category===x?'selected':''}>${x}</option>`).join('')}</select></div><div class="formgroup"><label for="fSubject">Subject / course</label><input id="fSubject" class="field" maxlength="80" value="${esc(obj.subject||'')}" placeholder="Python / Mathematics"></div><div class="formgroup"><label for="fDue">Official deadline *</label><input id="fDue" type="date" class="field" required value="${esc(obj.due??today)}"></div><div class="formgroup"><label for="fTime">Due time</label><input id="fTime" type="time" class="field" value="${esc(obj.time||'23:59')}"></div><div class="formgroup"><label for="fTarget">Personal target date</label><input id="fTarget" type="date" class="field" value="${esc(obj.targetDate||'')}" max="${esc(obj.due||'')}"><small>Optional. Must be on or before the official deadline.</small></div><div class="formgroup wide"><label for="fSubtasks">Subtasks / milestones (one per line)</label><textarea id="fSubtasks" class="field" rows="4" maxlength="3000" placeholder="Research&#10;First draft&#10;Review">${esc((obj.subtasks||[]).map(x=>x.title).join('\n'))}</textarea><small>Up to 30 items. Unchanged labels keep their completion status.</small></div><div class="formgroup"><label for="fPriority">Priority</label><select id="fPriority" class="select">${['High','Medium','Low'].map(x=>`<option ${obj.priority===x?'selected':''}>${x}</option>`).join('')}</select></div><div class="formgroup"><label for="fSource">Source</label><input id="fSource" class="field" maxlength="80" value="${esc(obj.source||'Manual')}" placeholder="Official class group"></div><div class="formgroup wide"><label for="fUrl">Submission / registration URL (optional)</label><input id="fUrl" class="field" type="url" value="${esc(obj.url||'')}" placeholder="https://..."></div><fieldset class="formgroup wide reminder-picker"><legend>Remind me before the official deadline</legend><div class="reminder-options">${[10080,1440,120,60,30,10].map(m=>`<label><input type="checkbox" name="reminder" value="${m}" ${(obj.reminderMinutes||[60]).includes(m)?'checked':''}> ${esc(reminderLabel(m))}</label>`).join('')}</div><label for="fCustomReminder">Custom interval (minutes, optional)</label><input id="fCustomReminder" class="field" type="text" inputmode="numeric" placeholder="e.g. 180, 360 (minutes)" value="${esc((obj.reminderMinutes||[]).filter(m=>![10080,1440,120,60,30,10].includes(m)).join(', '))}"><small>Up to 30 days before. Uncheck all options for no reminders. Keep this page open; background tabs may be delayed.</small></fieldset><div class="formgroup wide"><label for="fNotes">Notes / copied announcement</label><textarea id="fNotes" class="field" maxlength="3000">${esc(obj.notes||'')}</textarea></div>`;
+function modalForm(type,id=null,defaults={}){$('#toast').classList.add('hidden');modalReturnFocus=document.activeElement;let isTask=type==='task',obj=isTask?data.tasks.find(t=>t.id===id):data.resources.find(r=>r.id===id);obj={...defaults,...obj};editing={type,id};const taskFields=`<div class="formgroup wide"><label for="fTitle">Deadline title *</label><input id="fTitle" class="field" required maxlength="140" value="${esc(obj.title||'')}" placeholder="e.g. Submit Python assignment"></div><div class="formgroup"><label for="fCategory">Category</label><select class="select" id="fCategory">${['Assignment','Quiz','Lab','Exam','Hackathon','Event','Other'].map(x=>`<option ${obj.category===x?'selected':''}>${x}</option>`).join('')}</select></div><div class="formgroup"><label for="fSubject">Subject / course</label><input id="fSubject" class="field" maxlength="80" value="${esc(obj.subject||'')}" placeholder="Python / Mathematics"></div><div class="formgroup"><label for="fDue">Official deadline *</label><input id="fDue" type="date" class="field" required value="${esc(obj.due??today)}"></div><div class="formgroup"><label for="fTime">Due time</label><input id="fTime" type="time" class="field" value="${esc(obj.time||'23:59')}"></div><div class="formgroup"><label for="fRepeat">Repeat</label><select class="select" id="fRepeat"><option value="">Never</option><option value="weekly" ${obj.repeatSeries?'selected':''}>Weekly</option></select><small>Creates the next weekly deadline when you complete this one.</small></div><div class="formgroup"><label for="fTarget">Personal target date</label><input id="fTarget" type="date" class="field" value="${esc(obj.targetDate||'')}" max="${esc(obj.due||'')}"><small>Optional. Must be on or before the official deadline.</small></div><div class="formgroup wide"><label for="fSubtasks">Subtasks / milestones (one per line)</label><textarea id="fSubtasks" class="field" rows="4" maxlength="3000" placeholder="Research&#10;First draft&#10;Review">${esc((obj.subtasks||[]).map(x=>x.title).join('\n'))}</textarea><small>Up to 30 items. Unchanged labels keep their completion status.</small></div><div class="formgroup"><label for="fPriority">Priority</label><select id="fPriority" class="select">${['High','Medium','Low'].map(x=>`<option ${obj.priority===x?'selected':''}>${x}</option>`).join('')}</select></div><div class="formgroup"><label for="fSource">Source</label><input id="fSource" class="field" maxlength="80" value="${esc(obj.source||'Manual')}" placeholder="Official class group"></div><div class="formgroup wide"><label for="fUrl">Submission / registration URL (optional)</label><input id="fUrl" class="field" type="url" value="${esc(obj.url||'')}" placeholder="https://..."></div><fieldset class="formgroup wide reminder-picker"><legend>Remind me before the official deadline</legend><div class="reminder-options">${[10080,1440,120,60,30,10].map(m=>`<label><input type="checkbox" name="reminder" value="${m}" ${(obj.reminderMinutes||[60]).includes(m)?'checked':''}> ${esc(reminderLabel(m))}</label>`).join('')}</div><label for="fCustomReminder">Custom interval (minutes, optional)</label><input id="fCustomReminder" class="field" type="text" inputmode="numeric" placeholder="e.g. 180, 360 (minutes)" value="${esc((obj.reminderMinutes||[]).filter(m=>![10080,1440,120,60,30,10].includes(m)).join(', '))}"><small>Up to 30 days before. Uncheck all options for no reminders. Keep this page open; background tabs may be delayed.</small></fieldset><div class="formgroup wide"><label for="fNotes">Notes / copied announcement</label><textarea id="fNotes" class="field" maxlength="3000">${esc(obj.notes||'')}</textarea></div>`;
 const resourceFields=`<div class="formgroup wide"><label for="fTitle">Resource name *</label><input class="field" id="fTitle" maxlength="140" required value="${esc(obj.title||'')}" placeholder="e.g. Physics previous year questions"></div><div class="formgroup"><label for="fCategory">Category</label><select class="select" id="fCategory">${['Notes','Submission link','Past papers','Event','Other'].map(x=>`<option ${obj.category===x?'selected':''}>${x}</option>`).join('')}</select></div><div class="formgroup"><label for="fUrl">URL (optional)</label><input class="field" id="fUrl" type="url" value="${esc(obj.url||'')}" placeholder="https://drive.google.com/..."></div><div class="formgroup wide"><label for="fNotes">Notes</label><textarea class="field" id="fNotes" maxlength="3000">${esc(obj.notes||'')}</textarea></div>`;
 $('#modalRoot').className='modalwrap';$('#modalRoot').innerHTML=`<form class="modal" id="editorForm" role="dialog" aria-modal="true" aria-labelledby="editorTitle"><div class="modalheader"><h2 id="editorTitle">${id?'Edit':'Add'} ${isTask?'deadline':'resource'}</h2><button type="button" class="iconbtn" id="closeModal" aria-label="Close">✕</button></div><div class="formgrid">${isTask?taskFields:resourceFields}</div><div class="modalfoot"><button type="button" class="btn secondary" id="cancelModal">Cancel</button><button type="submit" class="btn primary">${id?'Save changes':'Save '+(isTask?'deadline':'resource')}</button></div></form>`;$('#fTitle').focus()}
 function closeModal(){const wasProfile=!!$('#profileEditorForm');$('#modalRoot').className='hidden';$('#modalRoot').innerHTML='';editing=null;if(wasProfile)$('#profileButton').focus();else if(modalReturnFocus&&modalReturnFocus.isConnected)modalReturnFocus.focus()}
 function validatedUrl(s){if(!s)return '';try{let u=new URL(s);if(!['https:','http:'].includes(u.protocol))throw Error();return u.href}catch(e){throw Error('URL must start with https:// or http://')}}
-function saveForm(e){e.preventDefault();try{let obj={title:$('#fTitle').value.trim(),category:$('#fCategory').value,notes:$('#fNotes').value.trim(),url:validatedUrl($('#fUrl').value.trim())};if(!obj.title)throw Error('Please enter a title.');if(editing.type==='task'){Object.assign(obj,{subject:$('#fSubject').value.trim(),due:$('#fDue').value,time:$('#fTime').value||'23:59',priority:$('#fPriority').value,source:$('#fSource').value.trim()||'Manual'});if(!isValidDate(obj.due))throw Error('Please choose a valid due date.');if(!isValidTime(obj.time))throw Error('Please choose a valid due time.');obj.targetDate=$('#fTarget').value;if(obj.targetDate&&(!isValidDate(obj.targetDate)||obj.targetDate>obj.due))throw Error('Target date must be on or before the official deadline.');const oldTask=data.tasks.find(t=>t.id===editing.id);obj.subtasks=makeSubtasks($('#fSubtasks').value,oldTask?.subtasks||[]);const custom=$('#fCustomReminder').value;obj.reminderMinutes=[...new Set([...$$('input[name=reminder]:checked').map(el=>Number(el.value)),...(custom?custom.split(',').map(x=>Number(x.trim())):[])])].sort((a,b)=>b-a);if(!validReminderFields(obj))throw Error('Choose a valid reminder interval.');obj.reminderSent=(oldTask&&oldTask.due===obj.due&&oldTask.time===obj.time)?(oldTask.reminderSent||[]):[]}let list=editing.type==='task'?data.tasks:data.resources;let old=list.find(x=>x.id===editing.id);if(old)Object.assign(old,obj,{alerted:false,alertedFor:''});else list.push({id:uid(),created:Date.now(),done:false,alerted:false,...obj});const persisted=save();closeModal();render();toast(persisted?'Saved successfully':'Saved for this session only. Export a backup before closing.')}catch(err){toast(err.message)}}
+function saveForm(e){e.preventDefault();try{let obj={title:$('#fTitle').value.trim(),category:$('#fCategory').value,notes:$('#fNotes').value.trim(),url:validatedUrl($('#fUrl').value.trim())};if(!obj.title)throw Error('Please enter a title.');if(editing.type==='task'){Object.assign(obj,{subject:$('#fSubject').value.trim(),due:$('#fDue').value,time:$('#fTime').value||'23:59',priority:$('#fPriority').value,source:$('#fSource').value.trim()||'Manual'});if(!isValidDate(obj.due))throw Error('Please choose a valid due date.');if(!isValidTime(obj.time))throw Error('Please choose a valid due time.');obj.targetDate=$('#fTarget').value;if(obj.targetDate&&(!isValidDate(obj.targetDate)||obj.targetDate>obj.due))throw Error('Target date must be on or before the official deadline.');const oldTask=data.tasks.find(t=>t.id===editing.id);obj.repeatSeries=$('#fRepeat').value==='weekly'?(oldTask?.repeatSeries||uid()):'';obj.subtasks=makeSubtasks($('#fSubtasks').value,oldTask?.subtasks||[]);const custom=$('#fCustomReminder').value;obj.reminderMinutes=[...new Set([...$$('input[name=reminder]:checked').map(el=>Number(el.value)),...(custom?custom.split(',').map(x=>Number(x.trim())):[])])].sort((a,b)=>b-a);if(!validReminderFields(obj))throw Error('Choose a valid reminder interval.');obj.reminderSent=(oldTask&&oldTask.due===obj.due&&oldTask.time===obj.time)?(oldTask.reminderSent||[]):[]}let list=editing.type==='task'?data.tasks:data.resources;let old=list.find(x=>x.id===editing.id);if(old)Object.assign(old,obj,{alerted:false,alertedFor:''});else list.push({id:uid(),created:Date.now(),done:false,alerted:false,...obj});const persisted=save();closeModal();render();toast(persisted?'Saved successfully':'Saved for this session only. Export a backup before closing.')}catch(err){toast(err.message)}}
 function parseMessage(text){const withoutUrls=text.replace(/https?:\/\/\S+/gi,' '),u=(text.match(/https?:\/\/[^\s<>"']+/i)||[])[0]||'',cleanUrl=u.replace(/[),.;!?]+$/,'');let d='',time='23:59',dateIssue='',recognizedTime=false;const now=new Date(),numeric=withoutUrls.match(/\b(\d{4})[-/](\d{1,2})[-/](\d{1,2})\b/),india=withoutUrls.match(/\b(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})\b/),named=withoutUrls.match(/\b(\d{1,2})(?:st|nd|rd|th)?\s+(Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)(?:\s*,?\s*(\d{4}))?\b/i);let parts=null;if(numeric)parts=[+numeric[1],+numeric[2],+numeric[3]];else if(india)parts=[+india[3],+india[2],+india[1]];else if(named){const months=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];parts=[named[3]?+named[3]:now.getFullYear(),months.indexOf(named[2].toLowerCase().slice(0,3))+1,+named[1]];if(!named[3])dateIssue='Year not supplied; using '+parts[0]+'. Review before saving.'}else if(/\btomorrow\b/i.test(withoutUrls)){const tomorrow=new Date(now);tomorrow.setDate(tomorrow.getDate()+1);d=localDay(tomorrow)}else if(/\btoday\b/i.test(withoutUrls))d=localDay(now);if(parts){const candidate=parts[0]+'-'+String(parts[1]).padStart(2,'0')+'-'+String(parts[2]).padStart(2,'0');if(isValidDate(candidate))d=candidate;else dateIssue='The stated date is not a valid calendar date. Choose a date manually.'}if(!d&&!dateIssue)dateIssue='No supported date found. Choose a date manually.';const tm=withoutUrls.match(/\b(1[0-2]|0?[1-9])\s*:\s*([0-5]\d)\s*(am|pm)\b/i)||withoutUrls.match(/\b(1[0-2]|0?[1-9])\s*(am|pm)\b/i),t24=withoutUrls.match(/\b([01]?\d|2[0-3]):([0-5]\d)\b/);if(tm){const ap=(tm[3]||tm[2]).toLowerCase(),h=Number(tm[1])%12+(ap==='pm'?12:0);time=String(h).padStart(2,'0')+':'+(tm[3]?tm[2]:'00');recognizedTime=true}else if(t24){time=String(+t24[1]).padStart(2,'0')+':'+t24[2];recognizedTime=true}const category=/\b(hackathon|registration|contest)\b/i.test(withoutUrls)?'Hackathon':/\bquiz\b/i.test(withoutUrls)?'Quiz':/\blab\b/i.test(withoutUrls)?'Lab':/\b(exam|test)\b/i.test(withoutUrls)?'Exam':/\b(club|event|workshop)\b/i.test(withoutUrls)?'Event':'Assignment';const title=withoutUrls.replace(/\s+/g,' ').trim().slice(0,95)||'Important class announcement';return {title,category,due:d,time,url:cleanUrl,source:'Pasted message',notes:text,priority:'Medium',subject:'',recognizedDate:!!d,recognizedTime,dateIssue}}
 function handleCaptured(){const input=$('#captureText').value.trim();if(!input){toast('Paste a message first.');return}captureResult=parseMessage(input);$('#capturePreview').classList.remove('hidden');$('#captureSummary').innerHTML=`<b>Title:</b> ${esc(captureResult.title)}<br><b>Category:</b> ${esc(captureResult.category)}<br><b>Date:</b> ${captureResult.recognizedDate?dateNice(captureResult.due):'Choose manually; no date will be prefilled'}<br>${captureResult.dateIssue?`<b>Review:</b> ${esc(captureResult.dateIssue)}<br>`:''}<b>Time:</b> ${captureResult.recognizedTime?esc(captureResult.time):'Not found; defaults to 23:59. Review before saving.'}<br><b>Link:</b> ${captureResult.url?esc(captureResult.url):'None detected'}<br><small>One deadline per message. Check all details before saving.</small>`}
 let reminderChecking=false;
@@ -126,12 +163,45 @@ function validBackupUrl(v){if(v===undefined||v==='')return true;if(!validText(v,
 function validImport(x){if(!x||typeof x!=='object'||!Array.isArray(x.tasks)||!Array.isArray(x.resources)||x.tasks.length>=10000||x.resources.length>=10000)return false;const tasks=['Assignment','Quiz','Lab','Exam','Hackathon','Event','Other'],resources=['Notes','Submission link','Past papers','Event','Other'];const common=t=>t&&typeof t==='object'&&validText(t.id,100,true)&&validText(t.title,140,true)&&validText(t.notes,3000)&&validBackupUrl(t.url)&&(t.created===undefined||typeof t.created==='number'&&Number.isFinite(t.created));if(!x.tasks.every(t=>common(t)&&isValidDate(t.due)&&(t.time===undefined||isValidTime(t.time))&&validText(t.subject,80)&&validText(t.source,80)&&(t.category===undefined||tasks.includes(t.category))&&(t.priority===undefined||['High','Medium','Low'].includes(t.priority))&&(t.done===undefined||typeof t.done==='boolean')&&(t.alerted===undefined||typeof t.alerted==='boolean')&&validText(t.alertedFor,30)&&validPlanning(t)&&(t.important===undefined||typeof t.important==='boolean')&&(t.urgentOverride===undefined||typeof t.urgentOverride==='boolean')))return false;if(!x.resources.every(r=>common(r)&&(r.category===undefined||resources.includes(r.category))))return false;return new Set(x.tasks.map(t=>t.id)).size===x.tasks.length&&new Set(x.resources.map(r=>r.id)).size===x.resources.length}
 function normalizeWorkspace(x){const common=t=>({id:t.id,title:t.title.trim(),notes:t.notes||'',url:t.url||'',created:t.created??0});return {tasks:x.tasks.map(t=>({...common(t),due:t.due,...planningFields(t),time:t.time||'23:59',subject:t.subject||'',source:t.source||'Manual',category:t.category||'Other',priority:t.priority||'Medium',done:!!t.done,alerted:!!t.alerted,alertedFor:t.alertedFor||'',...(typeof t.important==='boolean'?{important:t.important}:{}),...(typeof t.urgentOverride==='boolean'?{urgentOverride:t.urgentOverride}:{})})),resources:x.resources.map(r=>({...common(r),category:r.category||'Other'}))}}
 function download(name,text,type='application/json'){let blob=new Blob([text],{type}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),500)}
-document.addEventListener('click',e=>{let b=e.target.closest('button,[data-edit]');if(!b)return;if(b.id==='panicModeBtn'||b.hasAttribute('data-panic-start')){togglePanic();return}if(b.id==='listViewBtn'||b.id==='matrixViewBtn'){taskView=b.id==='matrixViewBtn'?'matrix':'list';taskPage=1;render();return}if(b.id==='profileButton'){toggleProfileMenu();return}if(b.id==='editProfileBtn'){openProfileEditor();return}if(b.id==='profileSettingsBtn'){closeProfileMenu();navigate('settings');const heading=$('#view-settings h1');heading.tabIndex=-1;heading.focus();return}if(b.id==='closeProfileEditor'||b.id==='cancelProfileEditor'){closeModal();return}if(b.dataset.taskPage){taskPage=Number(b.dataset.taskPage);renderTasks();return}if(b.dataset.resourcePage){resourcePage=Number(b.dataset.resourcePage);renderResources();return}if(b.id==='recoveryBackupBtn'&&unreadableBackup!==null){download('deadline-rescue-original-recovery.json',unreadableBackup);return}if(b.dataset.page){navigate(b.dataset.page);return}if(b.dataset.go){navigate(b.dataset.go);return}if(b.hasAttribute('data-add')){modalForm('task');return}if(b.dataset.edit){modalForm('task',b.dataset.edit);return}if(b.dataset.del){if(confirm('Delete this deadline?')){data.tasks=data.tasks.filter(t=>t.id!==b.dataset.del);const persisted=save();render();toast(persisted?'Deadline deleted':'Deleted for this session only. Export a backup to keep this change.')}return}if(b.dataset.openTask){let t=data.tasks.find(x=>x.id===b.dataset.openTask);if(t)openUrl(t.url);return}if(b.dataset.editResource){modalForm('resource',b.dataset.editResource);return}if(b.dataset.delResource){if(confirm('Delete this resource?')){data.resources=data.resources.filter(r=>r.id!==b.dataset.delResource);const persisted=save();render();toast(persisted?'Resource deleted':'Deleted for this session only. Export a backup to keep this change.')}return}if(b.dataset.openResource){let r=data.resources.find(x=>x.id===b.dataset.openResource);if(r)openUrl(r.url);return}if(b.id==='closeModal'||b.id==='cancelModal'){closeModal();return}if(b.id==='addResourceBtn'){modalForm('resource');return}if(b.id==='calendarPrev'){month--;if(month<0){month=11;year--}renderCalendar();return}if(b.id==='calendarNext'){month++;if(month>11){month=0;year++}renderCalendar();return}if(b.id==='calendarToday'){month=new Date().getMonth();year=new Date().getFullYear();renderCalendar();return}if(b.id==='analyzeBtn'){handleCaptured();return}if(b.id==='captureTaskBtn'&&captureResult){modalForm('task',null,captureResult);return}if(b.id==='captureResourceBtn'&&captureResult){modalForm('resource',null,{title:captureResult.title,category:captureResult.category==='Hackathon'?'Event':'Other',url:captureResult.url,notes:captureResult.notes});return}if(b.id==='requestAlerts'||b.id==='notifyBtn'){enableAlerts();return}if(b.id==='exportBtn'||b.id==='quickExportBackup'){download('deadline-rescue-backup-'+today+'.json',JSON.stringify(data,null,2));toast('Backup downloaded');return}if(b.id==='resetBtn'){if(confirm('Remove all locally saved deadlines and resources? This cannot be undone.')){data={tasks:[],resources:[]};const persisted=persistWorkspace(data,true);render();toast(persisted?'Workspace cleared':'Cleared for this session only. Browser storage was not changed.')}return}if(b.dataset.filter){filter=b.dataset.filter;taskPage=1;$$('#taskFilters .filter').forEach(x=>x.classList.toggle('active',x.dataset.filter===filter));render()}});
-document.addEventListener('change',e=>{let el=e.target;if(el.dataset.matrixPlacement){moveTask(el.dataset.matrixPlacement,el.value);return}if(el.matches('[data-check]')){let task=data.tasks.find(t=>t.id===el.dataset.check);if(task){task.done=el.checked;if(task.done){task.completedAt=Date.now();task.completedOnTime=task.completedAt<=dateAt(task.due,task.time).getTime()}else{delete task.completedAt;delete task.completedOnTime}const persisted=save();render();const restored=$$('[data-check]').find(x=>x.dataset.check===task.id);if(restored)restored.focus({preventScroll:true});if(task.done)completionFeedback(task.id);toast(persisted?(task.done?'Deadline complete. Nicely done.':'Task marked incomplete'):'Changed for this session only. Export a backup to keep this change.')}}if(['categoryFilter','sortOrder','resourceCategoryFilter'].includes(el.id)){taskPage=1;resourcePage=1;render()}if(el.id==='importFile'&&el.files[0]){let file=el.files[0];if(file.size>5e6){toast('Backup file is too large.');return}file.text().then(txt=>{let parsed=JSON.parse(txt);if(!validImport(parsed))throw Error('Invalid backup format');const next=normalizeWorkspace(parsed);if(confirm('Replace current workspace with imported backup? Export the current workspace first if you need to keep it.')){if(!persistWorkspace(next,true)){toast('Backup was not restored because this browser could not save it. Your current workspace is unchanged.');return}data=next;taskPage=1;resourcePage=1;render();toast('Backup restored')}}).catch(()=>toast('Backup rejected. Check dates, times, links, field lengths and duplicate IDs. Your current workspace is unchanged.'));el.value=''}});
+document.addEventListener('click',e=>{let b=e.target.closest('button,[data-edit]');if(!b)return;if(b.id==='panicModeBtn'||b.hasAttribute('data-panic-start')){togglePanic();return}if(b.id==='listViewBtn'||b.id==='matrixViewBtn'){taskView=b.id==='matrixViewBtn'?'matrix':'list';taskPage=1;render();return}if(b.id==='profileButton'){toggleProfileMenu();return}if(b.id==='editProfileBtn'){openProfileEditor();return}if(b.id==='profileSettingsBtn'){closeProfileMenu();navigate('settings');const heading=$('#view-settings h1');heading.tabIndex=-1;heading.focus();return}if(b.id==='closeProfileEditor'||b.id==='cancelProfileEditor'){closeModal();return}if(b.dataset.taskPage){taskPage=Number(b.dataset.taskPage);renderTasks();return}if(b.dataset.resourcePage){resourcePage=Number(b.dataset.resourcePage);renderResources();return}if(b.id==='recoveryBackupBtn'&&unreadableBackup!==null){download('deadline-rescue-original-recovery.json',unreadableBackup);return}if(b.dataset.page){navigate(b.dataset.page);return}if(b.dataset.go){navigate(b.dataset.go);return}if(b.hasAttribute('data-add')){modalForm('task');return}if(b.dataset.edit){modalForm('task',b.dataset.edit);return}if(b.dataset.del){if(confirm('Delete this deadline?')){data.tasks=data.tasks.filter(t=>t.id!==b.dataset.del);const persisted=save();render();toast(persisted?'Deadline deleted':'Deleted for this session only. Export a backup to keep this change.')}return}if(b.dataset.openTask){let t=data.tasks.find(x=>x.id===b.dataset.openTask);if(t)openUrl(t.url);return}if(b.dataset.editResource){modalForm('resource',b.dataset.editResource);return}if(b.dataset.delResource){if(confirm('Delete this resource?')){data.resources=data.resources.filter(r=>r.id!==b.dataset.delResource);const persisted=save();render();toast(persisted?'Resource deleted':'Deleted for this session only. Export a backup to keep this change.')}return}if(b.dataset.openResource){let r=data.resources.find(x=>x.id===b.dataset.openResource);if(r)openUrl(r.url);return}if(b.id==='closeModal'||b.id==='cancelModal'){closeModal();return}if(b.id==='addResourceBtn'){modalForm('resource');return}if(b.id==='calendarPrev'){month--;if(month<0){month=11;year--}renderCalendar();return}if(b.id==='calendarNext'){month++;if(month>11){month=0;year++}renderCalendar();return}if(b.id==='calendarToday'){month=new Date().getMonth();year=new Date().getFullYear();renderCalendar();return}if(b.id==='analyzeBtn'){handleCaptured();return}if(b.id==='captureTaskBtn'&&captureResult){modalForm('task',null,captureResult);return}if(b.id==='captureResourceBtn'&&captureResult){modalForm('resource',null,{title:captureResult.title,category:captureResult.category==='Hackathon'?'Event':'Other',url:captureResult.url,notes:captureResult.notes});return}if(b.id==='requestAlerts'||b.id==='notifyBtn'){enableAlerts();return}if(b.id==='exportBtn'||b.id==='quickExportBackup'){download('deadline-rescue-backup-'+today+'.json',JSON.stringify(data,null,2));toast('Backup downloaded');return}if(b.id==='resetBtn'){if(confirm('Remove all deadlines and resources from this workspace? This cannot be undone.')){data={tasks:[],resources:[]};const persisted=persistWorkspace(data,true);render();toast(persisted?'Workspace cleared':'Cleared for this session only. Browser storage was not changed.')}return}if(b.dataset.filter){filter=b.dataset.filter;taskPage=1;$$('#taskFilters .filter').forEach(x=>x.classList.toggle('active',x.dataset.filter===filter));render()}});
+document.addEventListener('change',e=>{let el=e.target;if(el.dataset.matrixPlacement){moveTask(el.dataset.matrixPlacement,el.value);return}if(el.matches('[data-check]')){let task=data.tasks.find(t=>t.id===el.dataset.check);if(task){let repeated=false;task.done=el.checked;if(task.done){task.completedAt=Date.now();task.completedOnTime=task.completedAt<=dateAt(task.due,task.time).getTime();repeated=createWeeklyOccurrence(task,task.completedAt)}else{delete task.completedAt;delete task.completedOnTime}const persisted=save();render();const restored=$$('[data-check]').find(x=>x.dataset.check===task.id);if(restored)restored.focus({preventScroll:true});if(task.done)completionFeedback(task.id);toast(persisted?(repeated?'Deadline complete. Next weekly deadline added.':task.done?'Deadline complete. Nicely done.':'Task marked incomplete'):'Changed for this session only. Export a backup to keep this change.')}}if(['categoryFilter','sortOrder','resourceCategoryFilter'].includes(el.id)){taskPage=1;resourcePage=1;render()}if(el.id==='importFile'&&el.files[0]){let file=el.files[0];if(file.size>5e6){toast('Backup file is too large.');return}file.text().then(txt=>{let parsed=JSON.parse(txt);if(!validImport(parsed))throw Error('Invalid backup format');const next=normalizeWorkspace(parsed);if(confirm('Replace current workspace with imported backup? Export the current workspace first if you need to keep it.')){if(!persistWorkspace(next,true)){toast('Backup was not restored because this browser could not save it. Your current workspace is unchanged.');return}data=next;taskPage=1;resourcePage=1;render();toast('Backup restored')}}).catch(()=>toast('Backup rejected. Check dates, times, links, field lengths and duplicate IDs. Your current workspace is unchanged.'));el.value=''}});
 document.addEventListener('submit',e=>{if(e.target.id==='editorForm')saveForm(e);if(e.target.id==='profileEditorForm')saveProfile(e)});$('#globalSearch').addEventListener('input',()=>{clearTimeout(searchTimer);searchTimer=setTimeout(()=>{taskPage=1;resourcePage=1;if(!['tasks','resources'].includes(page))navigate('tasks');else render()},180)});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#modalRoot').classList.contains('hidden'))closeModal();if(e.key==='/'&&!['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName)&&!document.activeElement.isContentEditable){e.preventDefault();$('#globalSearch').focus()}});$('#modalRoot').addEventListener('click',e=>{if(e.target.id==='modalRoot')closeModal()});document.addEventListener('deadline:navigate',e=>{if(['dashboard','tasks','calendar','capture','resources','insights','settings'].includes(e.detail))navigate(e.detail)});function refreshDay(){applyAmbient();updateHorizons();today=localDay(new Date());$('#todayPill').textContent=new Date().toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short'})}refreshDay();if(needsInitialSave)save();render();noticeCheck();if(typeof navigator!=='undefined'&&'serviceWorker' in navigator){navigator.serviceWorker.register('./sw.js').catch(()=>{/* Local persistence still works if offline caching is unavailable. */})}setInterval(updateLiveUrgency,1000);setInterval(noticeCheck,15000);setInterval(()=>{refreshDay();if(document.visibilityState!=='hidden')render();noticeCheck()},60000);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){refreshDay();render();noticeCheck()}});
+function mergeWorkspace(base, local, remote, preferLocal = false) {
+  let conflicts = 0;
+  const equal = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const merge = key => {
+    const indexed = [base, local, remote].map(workspace => new Map(workspace[key].map(row => [row.id, row])));
+    const [before, draft, cloud] = indexed;
+    const ids = new Set([...cloud.keys(), ...draft.keys(), ...before.keys()]);
+    const result = [];
+    for (const id of ids) {
+      const original = before.get(id), edited = draft.get(id), saved = cloud.get(id);
+      let chosen = saved;
+      if (!equal(original, edited)) {
+        if (equal(original, saved) || equal(edited, saved)) chosen = edited;
+        else {
+          conflicts++;
+          if (preferLocal) chosen = edited;
+        }
+      }
+      if (chosen) result.push(chosen);
+    }
+    return result;
+  };
+  const workspace = {tasks:merge('tasks'), resources:merge('resources')};
+  return {workspace, conflicts};
+}
+
 function installAccountSync() {
   const button = $('#accountButton');
   const label = $('.profile-local-note');
+  const syncLabel = $('#cloudSaveStatus');
+  const resolveButton = $('#resolveSync');
+  const reauthButton = $('#reauthSync');
+  const deleteButton = $('#deleteAccount');
+  const landing = $('#publicPreview');
+  const empty = () => ({tasks:[], resources:[]});
+  let base = empty(), draftKey, storedDraft, conflictCloud, durable = false;
   const screen = $('#entryScreen');
   const shell = $('#workspaceShell');
   const entryStatus = $('#entryStatus');
@@ -140,6 +210,7 @@ function installAccountSync() {
     shell.hidden = shell.inert = phase !== 'ready';
     screen.hidden = phase === 'ready';
     entryStatus.hidden = phase === 'sign-in';
+    landing.hidden = phase !== 'sign-in';
   }
   function showLoading() {
     entryStatus.innerHTML = '<span class="entry-spinner" aria-hidden="true"></span><p>Loading your workspace…</p>';
@@ -147,7 +218,41 @@ function installAccountSync() {
   }
   let signedIn = false, revision = 0, pending = null, sending = false, paused = false;
   let guestWorkspace, guestStorageStatus, sessionKey;
-  const status = message => { label.textContent = message; };
+  const status = message => {
+    label.textContent = syncLabel.textContent = message;
+  };
+  function persistDraft() {
+    try {
+      if (localStorage.getItem(draftKey) !== storedDraft) {
+        durable = false;
+        return;
+      }
+      const content = pending ? JSON.stringify({base, workspace:pending}) : null;
+      if (content === null) localStorage.removeItem(draftKey);
+      else localStorage.setItem(draftKey, content);
+      storedDraft = content;
+      durable = true;
+    } catch { durable = false; }
+  }
+  function acceptCloud(cloud, preferLocal = false) {
+    const remote = cloud.workspace ? normalizeWorkspace(cloud.workspace) : empty();
+    if (pending) {
+      const merged = mergeWorkspace(base, pending, remote, preferLocal);
+      if (merged.conflicts && !preferLocal) {
+        paused = true;
+        conflictCloud = cloud;
+        resolveButton.hidden = false;
+        status(merged.conflicts + ' item(s) changed on another device. Review before saving.');
+        return;
+      }
+      pending = merged.workspace;
+      data = structuredClone(pending);
+      render();
+    }
+    base = remote;
+    revision = cloud.revision;
+    persistDraft();
+  }
   const session = (path, method = 'GET', payload) => fetch(path, {
     method, cache:'no-store', credentials:'same-origin', signal:AbortSignal.timeout(12000),
     headers:{...(sessionKey ? {'X-Workspace-Session':sessionKey} : {}), ...(payload ? {'Content-Type':'application/json'} : {})},
@@ -159,17 +264,38 @@ function installAccountSync() {
     const snapshot = pending;
     try {
       const response = await session('/api/workspace', 'PUT', {revision,workspace:snapshot});
-      if (response.status === 409 || response.status === 401) {
+      if (response.status === 409) {
+        const fresh = await session('/api/workspace');
+        if (fresh.status === 401) {
+          paused = true;
+          reauthButton.hidden = false;
+          status('Sign in again to resume cloud saving.');
+          return;
+        }
+        if (!fresh.ok) throw new Error('Could not refresh workspace');
+        const cloud = await fresh.json();
+        if (cloud.session !== sessionKey) {
+          paused = true;
+          reauthButton.hidden = false;
+          status('Your session changed. Sign in to the original account to recover these edits.');
+          return;
+        }
+        acceptCloud(cloud);
+      } else if (response.status === 401) {
         paused = true;
-        status(response.status === 409 ? 'Another device changed this workspace. Export a backup before reloading.' : 'Session expired. Export a backup before signing in again.');
+        reauthButton.hidden = false;
+        status('Your session expired. Sign in again to resume cloud saving.');
       } else if (!response.ok) {
-        status('Cloud save failed. Keep this tab open or export a backup.');
+        const lastError = response.status === 413 ? 'This workspace is too large to sync.' : 'Cloud save failed.';
+        status(lastError + (durable ? ' Edits are saved on this device.' : ' Export a backup before closing this tab.'));
       } else {
         ({revision} = await response.json());
+        base = snapshot;
         if (snapshot === pending) pending = null;
+        persistDraft();
         status(pending ? 'Saving to your account…' : 'Saved to your Google account');
       }
-    } catch { status('Offline. Cloud save will retry when connected.'); }
+    } catch { status(durable ? 'Offline. Edits are saved on this device and will sync when connected.' : 'Offline. Export a backup before closing this tab.'); }
     finally {
       sending = false;
       if (!paused && pending && pending !== snapshot) void flush();
@@ -189,6 +315,7 @@ function installAccountSync() {
       guestWorkspace = data;
       guestStorageStatus = {storageWarning,storageBlocked,unreadableBackup};
       sessionKey = cloud.session;
+      draftKey = 'deadline-rescue-draft:' + cloud.draftScope;
       revision = cloud.revision;
       signedIn = true;
       storageBlocked = false;
@@ -200,8 +327,21 @@ function installAccountSync() {
       data = cloud.workspace ? normalizeWorkspace(cloud.workspace)
         : copyGuest ? normalizeWorkspace(data) : {tasks:[],resources:[]};
       button.textContent = 'Sign out';
-      status('Saved to your Google account');
-      if (!cloud.workspace) persistWorkspace(data);
+      base = cloud.workspace ? normalizeWorkspace(cloud.workspace) : empty();
+      try {
+        storedDraft = localStorage.getItem(draftKey);
+        const draft = JSON.parse(storedDraft || 'null');
+        if (draft && validImport(draft.base) && validImport(draft.workspace)) {
+          base = normalizeWorkspace(draft.base);
+          pending = normalizeWorkspace(draft.workspace);
+          data = structuredClone(pending);
+          durable = true;
+          acceptCloud(cloud);
+        }
+      } catch { durable = false; }
+      if (!paused) status(pending ? 'Recovering unsynced edits…' : 'Saved to your Google account');
+      if (!cloud.workspace && !pending) persistWorkspace(data);
+      else if (pending) void flush();
       render();
       showPhase('ready');
       if (firstLogin) $('#mainContent').focus();
@@ -220,10 +360,34 @@ function installAccountSync() {
   saveCloudWorkspace = workspace => {
     if (!signedIn) return false;
     pending = structuredClone(workspace);
+    persistDraft();
     if (!paused) status('Saving to your account…');
     void flush();
     return true;
   };
+  resolveButton.addEventListener('click', () => {
+    if (!conflictCloud || !window.confirm('Keep your local changes for conflicting items? Changes to other items from both devices will be kept.')) return;
+    acceptCloud(conflictCloud, true);
+    conflictCloud = null;
+    paused = false;
+    resolveButton.hidden = true;
+    void flush();
+  });
+  reauthButton.addEventListener('click', () => window.location.reload());
+  deleteButton.addEventListener('click', async () => {
+    if (pending || sending) { toast('Finish syncing before deleting your account.'); return; }
+    if (window.prompt('This permanently deletes your cloud workspace and signs you out on all devices. Type DELETE to confirm.') !== 'DELETE') return;
+    deleteButton.disabled = true;
+    try {
+      const response = await session('/api/account', 'DELETE');
+      if (!response.ok) throw new Error();
+      persistDraft();
+      window.location.reload();
+    } catch {
+      toast('Could not delete your account. Please try again.');
+      deleteButton.disabled = false;
+    }
+  });
   button.addEventListener('click', async () => {
     if (!signedIn) return;
     if (pending || sending) { toast('Finish cloud saving or export a backup before signing out.'); return; }
@@ -245,7 +409,7 @@ function installAccountSync() {
   document.addEventListener('deadline:account-login',()=>void restore(true));
   window.addEventListener('online',()=>void flush());
   window.addEventListener('beforeunload',event=>{
-    if (!pending) return;
+    if (!pending || durable) return;
     event.preventDefault();
     event.returnValue = '';
   });

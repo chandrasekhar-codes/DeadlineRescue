@@ -1,3 +1,5 @@
+import {validImport} from './workspace-validation.mjs';
+
 const cookieName = '__Host-dr_session';
 const lifetime = 30 * 86400;
 const json = (data, status = 200, headers = {}) => Response.json(data, {
@@ -78,21 +80,31 @@ export async function accountAPI(request, env) {
     await db.prepare('DELETE FROM sessions WHERE token_hash=?').bind(key).run();
     return json({},200,{'Set-Cookie':cookie('',0)});
   }
+  if (method === 'DELETE' && path === '/api/account') {
+    await db.batch([
+      db.prepare('DELETE FROM workspaces WHERE google_subject=?').bind(session.google_subject),
+      db.prepare('DELETE FROM sessions WHERE google_subject=?').bind(session.google_subject)
+    ]);
+    return json({},200,{'Set-Cookie':cookie('',0)});
+  }
   if (path !== '/api/workspace') return json({},404);
   const subject = session.google_subject;
   if (method === 'GET') {
     const row = await db.prepare('SELECT revision,payload FROM workspaces WHERE google_subject=?').bind(subject).first();
-    return json({session:key, revision:row?.revision ?? 0, workspace:row ? JSON.parse(row.payload) : null});
+    const draftScope = await digest('deadline-rescue-draft:' + subject);
+    return json({session:key, draftScope, revision:row?.revision ?? 0, workspace:row ? JSON.parse(row.payload) : null});
   }
   if (method !== 'PUT') return json({},405);
   const body = await request.text();
   if (body.length > 4000000) return json({},413);
-  const {revision,workspace} = JSON.parse(body);
-  if (!Number.isSafeInteger(revision) || revision < 0 || !Array.isArray(workspace?.tasks) || !Array.isArray(workspace?.resources)) return json({},400);
+  let input;
+  try { input = JSON.parse(body); } catch { return json({},400); }
+  const {revision,workspace} = input ?? {};
+  if (!Number.isSafeInteger(revision) || revision < 0 || !validImport(workspace)) return json({},400);
   const payload = JSON.stringify(workspace);
   const statement = revision === 0
-    ? db.prepare('INSERT OR IGNORE INTO workspaces VALUES (?,1,?)').bind(subject,payload)
-    : db.prepare('UPDATE workspaces SET revision=revision+1,payload=? WHERE google_subject=? AND revision=?').bind(payload,subject,revision);
+    ? db.prepare('INSERT OR IGNORE INTO workspaces SELECT ?,1,? WHERE EXISTS (SELECT 1 FROM sessions WHERE token_hash=?)').bind(subject,payload,key)
+    : db.prepare('UPDATE workspaces SET revision=revision+1,payload=? WHERE google_subject=? AND revision=? AND EXISTS (SELECT 1 FROM sessions WHERE token_hash=?)').bind(payload,subject,revision,key);
   const result = await statement.run();
   return result.meta.changes ? json({revision:revision+1}) : json({error:'Workspace changed on another device'},409);
 }
