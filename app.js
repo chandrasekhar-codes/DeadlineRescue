@@ -5,7 +5,7 @@ const initial=()=>({tasks:sampleTasks.map((t,i)=>({id:uid(),title:t.title,catego
 let page='dashboard',filter='all',month=new Date().getMonth(),year=new Date().getFullYear(),editing=null,captureResult=null,toastTimer=null,searchTimer=null,taskPage=1,resourcePage=1,modalReturnFocus=null;
 const PAGE_SIZE=50;let taskView='list',panicMode=false,dragTaskId=null;let liveTaskIndex=new Map();
 const UI_STORE='deadline-rescue-comfort-v1';
-let comfort={ambient:'auto',completionSound:false};
+let comfort={ambient:'day',completionSound:false};
 try{const prefs=JSON.parse(localStorage.getItem(UI_STORE)||'null');if(prefs&&['auto','day','evening','night'].includes(prefs.ambient))comfort={ambient:prefs.ambient,completionSound:prefs.completionSound===true}}catch(e){}
 let storageWarning='',storageBlocked=false,unreadableBackup=null,needsInitialSave=false;
 let data;
