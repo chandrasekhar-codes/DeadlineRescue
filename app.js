@@ -25,7 +25,7 @@ function renderCompletionAnalytics(){const a=completionStats(data.tasks);$('#com
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.id==='quickAddBtn')openCommand();if(b.dataset.shareTask){const t=data.tasks.find(t=>t.id===b.dataset.shareTask);if(t)openShare(t)}});
 document.addEventListener('change',e=>{const el=e.target;if(el.dataset.subtask){const t=data.tasks.find(t=>t.id===el.dataset.parent),sub=t?.subtasks?.find(x=>x.id===el.dataset.subtask);if(sub){sub.done=el.checked;const ok=save();render();toast(ok?'Milestone saved':'Session only. Export a backup.')}}if(el.id==='snapshotFile'&&el.files[0]){const file=el.files[0];el.value='';if(file.size>100000){toast('Snapshot is too large.');return}file.text().then(txt=>openSnapshot(readSnapshot(JSON.parse(txt)))).catch(()=>toast('Invalid milestone snapshot. Workspace unchanged.'))}if(el.id==='fDue'&&$('#fTarget'))$('#fTarget').max=el.value});
 document.addEventListener('submit',e=>{if(e.target.id==='commandForm'){e.preventDefault();modalForm('task',null,commandDefaults($('#commandInput').value))}});
-document.addEventListener('keydown',e=>{if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();openCommand()}});
+document.addEventListener('keydown',e=>{if((!document.body.dataset?.entry || document.body.dataset.entry==='ready')&&(e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();openCommand()}});
 
 function reminderLabel(minutes){return minutes%1440===0?(minutes/1440)+' day'+(minutes===1440?'':'s'):minutes%60===0?(minutes/60)+' hour'+(minutes===60?'':'s'):minutes+' minutes'}
 function validReminderFields(t){return (t.reminderMinutes===undefined||(Array.isArray(t.reminderMinutes)&&t.reminderMinutes.length<=8&&t.reminderMinutes.every(n=>Number.isInteger(n)&&n>=1&&n<=43200)&&new Set(t.reminderMinutes).size===t.reminderMinutes.length))&&(t.reminderSent===undefined||(Array.isArray(t.reminderSent)&&t.reminderSent.length<=16&&t.reminderSent.every(k=>typeof k==='string'&&k.length<=64)))}
@@ -118,7 +118,7 @@ function saveForm(e){e.preventDefault();try{let obj={title:$('#fTitle').value.tr
 function parseMessage(text){const withoutUrls=text.replace(/https?:\/\/\S+/gi,' '),u=(text.match(/https?:\/\/[^\s<>"']+/i)||[])[0]||'',cleanUrl=u.replace(/[),.;!?]+$/,'');let d='',time='23:59',dateIssue='',recognizedTime=false;const now=new Date(),numeric=withoutUrls.match(/\b(\d{4})[-/](\d{1,2})[-/](\d{1,2})\b/),india=withoutUrls.match(/\b(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})\b/),named=withoutUrls.match(/\b(\d{1,2})(?:st|nd|rd|th)?\s+(Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)(?:\s*,?\s*(\d{4}))?\b/i);let parts=null;if(numeric)parts=[+numeric[1],+numeric[2],+numeric[3]];else if(india)parts=[+india[3],+india[2],+india[1]];else if(named){const months=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];parts=[named[3]?+named[3]:now.getFullYear(),months.indexOf(named[2].toLowerCase().slice(0,3))+1,+named[1]];if(!named[3])dateIssue='Year not supplied; using '+parts[0]+'. Review before saving.'}else if(/\btomorrow\b/i.test(withoutUrls)){const tomorrow=new Date(now);tomorrow.setDate(tomorrow.getDate()+1);d=localDay(tomorrow)}else if(/\btoday\b/i.test(withoutUrls))d=localDay(now);if(parts){const candidate=parts[0]+'-'+String(parts[1]).padStart(2,'0')+'-'+String(parts[2]).padStart(2,'0');if(isValidDate(candidate))d=candidate;else dateIssue='The stated date is not a valid calendar date. Choose a date manually.'}if(!d&&!dateIssue)dateIssue='No supported date found. Choose a date manually.';const tm=withoutUrls.match(/\b(1[0-2]|0?[1-9])\s*:\s*([0-5]\d)\s*(am|pm)\b/i)||withoutUrls.match(/\b(1[0-2]|0?[1-9])\s*(am|pm)\b/i),t24=withoutUrls.match(/\b([01]?\d|2[0-3]):([0-5]\d)\b/);if(tm){const ap=(tm[3]||tm[2]).toLowerCase(),h=Number(tm[1])%12+(ap==='pm'?12:0);time=String(h).padStart(2,'0')+':'+(tm[3]?tm[2]:'00');recognizedTime=true}else if(t24){time=String(+t24[1]).padStart(2,'0')+':'+t24[2];recognizedTime=true}const category=/\b(hackathon|registration|contest)\b/i.test(withoutUrls)?'Hackathon':/\bquiz\b/i.test(withoutUrls)?'Quiz':/\blab\b/i.test(withoutUrls)?'Lab':/\b(exam|test)\b/i.test(withoutUrls)?'Exam':/\b(club|event|workshop)\b/i.test(withoutUrls)?'Event':'Assignment';const title=withoutUrls.replace(/\s+/g,' ').trim().slice(0,95)||'Important class announcement';return {title,category,due:d,time,url:cleanUrl,source:'Pasted message',notes:text,priority:'Medium',subject:'',recognizedDate:!!d,recognizedTime,dateIssue}}
 function handleCaptured(){const input=$('#captureText').value.trim();if(!input){toast('Paste a message first.');return}captureResult=parseMessage(input);$('#capturePreview').classList.remove('hidden');$('#captureSummary').innerHTML=`<b>Title:</b> ${esc(captureResult.title)}<br><b>Category:</b> ${esc(captureResult.category)}<br><b>Date:</b> ${captureResult.recognizedDate?dateNice(captureResult.due):'Choose manually; no date will be prefilled'}<br>${captureResult.dateIssue?`<b>Review:</b> ${esc(captureResult.dateIssue)}<br>`:''}<b>Time:</b> ${captureResult.recognizedTime?esc(captureResult.time):'Not found; defaults to 23:59. Review before saving.'}<br><b>Link:</b> ${captureResult.url?esc(captureResult.url):'None detected'}<br><small>One deadline per message. Check all details before saving.</small>`}
 let reminderChecking=false;
-async function noticeCheck(){if(reminderChecking||!('Notification'in window)||Notification.permission!=='granted')return;reminderChecking=true;let changed=false;try{const now=Date.now();for(const t of data.tasks){const crossed=eligibleReminders(t,now);if(!crossed.length)continue;const nearest=Math.min(...crossed),key=t.due+'T'+(t.time||'23:59');try{await sendDesktopAlert('Deadline Rescue: '+t.title,{body:`Due ${dueLabel(t)} · ${reminderLabel(nearest)} reminder`,tag:'deadline-'+t.id+'-'+key,data:{taskId:t.id}});t.reminderSent=[...new Set([...(t.reminderSent||[]),...crossed.map(m=>key+'@'+m)])].slice(-16);t.alerted=true;if(crossed.includes(60))t.alertedFor=key;changed=true;playAlertTone()}catch(e){toast('Reminder could not be delivered. Check browser notification settings.')}}}finally{if(changed)save();reminderChecking=false}}
+async function noticeCheck(){if((document.body.dataset?.entry && document.body.dataset.entry!=='ready')||reminderChecking||!('Notification'in window)||Notification.permission!=='granted')return;reminderChecking=true;let changed=false;try{const now=Date.now();for(const t of data.tasks){const crossed=eligibleReminders(t,now);if(!crossed.length)continue;const nearest=Math.min(...crossed),key=t.due+'T'+(t.time||'23:59');try{await sendDesktopAlert('Deadline Rescue: '+t.title,{body:`Due ${dueLabel(t)} · ${reminderLabel(nearest)} reminder`,tag:'deadline-'+t.id+'-'+key,data:{taskId:t.id}});t.reminderSent=[...new Set([...(t.reminderSent||[]),...crossed.map(m=>key+'@'+m)])].slice(-16);t.alerted=true;if(crossed.includes(60))t.alertedFor=key;changed=true;playAlertTone()}catch(e){toast('Reminder could not be delivered. Check browser notification settings.')}}}finally{if(changed)save();reminderChecking=false}}
 function isValidDate(s){if(typeof s!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(s))return false;const [y,m,d]=s.split('-').map(Number);if(y<1000||y>9999||m<1||m>12||d<1||d>31)return false;const date=new Date(y,m-1,d);return date.getFullYear()===y&&date.getMonth()===m-1&&date.getDate()===d}
 function isValidTime(s){return typeof s==='string'&&/^([01]\d|2[0-3]):[0-5]\d$/.test(s)}
 function validText(v,max,required=false){return v===undefined?!required:typeof v==='string'&&v.length<=max&&(!required||v.trim().length>0)}
@@ -132,11 +132,24 @@ document.addEventListener('submit',e=>{if(e.target.id==='editorForm')saveForm(e)
 function installAccountSync() {
   const button = $('#accountButton');
   const label = $('.profile-local-note');
+  const screen = $('#entryScreen');
+  const shell = $('#workspaceShell');
+  const entryStatus = $('#entryStatus');
+  function showPhase(phase) {
+    document.body.dataset.entry = phase;
+    shell.hidden = shell.inert = phase !== 'ready';
+    screen.hidden = phase === 'ready';
+    entryStatus.hidden = phase === 'sign-in';
+  }
+  function showLoading() {
+    entryStatus.innerHTML = '<span class="entry-spinner" aria-hidden="true"></span><p>Loading your workspace…</p>';
+    showPhase('loading');
+  }
   let signedIn = false, revision = 0, pending = null, sending = false, paused = false;
   let guestWorkspace, guestStorageStatus, sessionKey;
   const status = message => { label.textContent = message; };
   const session = (path, method = 'GET', payload) => fetch(path, {
-    method, cache:'no-store', credentials:'same-origin',
+    method, cache:'no-store', credentials:'same-origin', signal:AbortSignal.timeout(12000),
     headers:{...(sessionKey ? {'X-Workspace-Session':sessionKey} : {}), ...(payload ? {'Content-Type':'application/json'} : {})},
     ...(payload ? {body: JSON.stringify(payload)} : {})
   });
@@ -163,10 +176,13 @@ function installAccountSync() {
     }
   }
   async function restore(firstLogin = false) {
-    button.disabled = true;
+    showLoading();
     try {
       const response = await session('/api/workspace');
-      if (response.status === 401 || response.status === 503) return;
+      if (response.status === 401) {
+        showPhase('sign-in');
+        return;
+      }
       if (!response.ok) throw new Error();
       const cloud = await response.json();
       if (cloud.workspace && !validImport(cloud.workspace)) throw new Error();
@@ -183,14 +199,23 @@ function installAccountSync() {
         && window.confirm('Copy the deadlines and resources from this browser into your new Google workspace? Choose Cancel to start with an empty account.');
       data = cloud.workspace ? normalizeWorkspace(cloud.workspace)
         : copyGuest ? normalizeWorkspace(data) : {tasks:[],resources:[]};
-      button.textContent = 'Sign out of Google';
+      button.textContent = 'Sign out';
       status('Saved to your Google account');
       if (!cloud.workspace) persistWorkspace(data);
       render();
+      showPhase('ready');
+      if (firstLogin) $('#mainContent').focus();
+      noticeCheck();
     } catch {
-      status('Could not load your cloud workspace. Your local deadlines are still available.');
-      if (firstLogin) toast('Could not load your cloud workspace.');
-    } finally { button.disabled = false; }
+      showPhase('error');
+      entryStatus.innerHTML = '<p>Could not load your workspace. Check your connection and try again.</p>';
+      const retry = document.createElement('button');
+      retry.className = 'btn secondary';
+      retry.type = 'button';
+      retry.textContent = 'Try again';
+      retry.addEventListener('click', () => void restore(firstLogin), {once:true});
+      entryStatus.append(retry);
+    }
   }
   saveCloudWorkspace = workspace => {
     if (!signedIn) return false;
@@ -200,11 +225,7 @@ function installAccountSync() {
     return true;
   };
   button.addEventListener('click', async () => {
-    if (!signedIn) {
-      closeProfileMenu();
-      document.dispatchEvent(new Event('deadline:account-open'));
-      return;
-    }
+    if (!signedIn) return;
     if (pending || sending) { toast('Finish cloud saving or export a backup before signing out.'); return; }
     button.disabled = true;
     try {
@@ -215,9 +236,9 @@ function installAccountSync() {
       data = guestWorkspace;
       ({storageWarning,storageBlocked,unreadableBackup} = guestStorageStatus);
       status('Saved on this device');
-      button.textContent = 'Sign in with Google';
-      closeProfileMenu(true);
-      render();
+      closeModal();
+      closeProfileMenu();
+      showPhase('sign-in');
     } catch { toast('Could not sign out. Try again when connected.'); }
     finally { button.disabled = false; }
   });
@@ -232,5 +253,5 @@ function installAccountSync() {
   void restore();
 }
 
-if (typeof fetch === 'function' && document.querySelector('#accountDialog')) installAccountSync();
+if (typeof fetch === 'function' && document.querySelector('#entryScreen')) installAccountSync();
 })();

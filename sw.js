@@ -1,4 +1,4 @@
-const CACHE='deadline-rescue-account-v7';
+const CACHE='deadline-rescue-entry-v8';
 const ASSETS=['./','./index.html','./style.css','./app.js','./navigation.js','./navigation.css','./fonts/barlow-condensed-700.woff','./fonts/barlow-condensed-900.woff','./fonts/barlow-semi-condensed-400.woff','./fonts/barlow-semi-condensed-500.woff','./fonts/barlow-semi-condensed-600.woff','./fonts/barlow-semi-condensed-700.woff','./fonts/barlow-semi-condensed-800.woff'];
 self.addEventListener('install',event=>{event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(ASSETS)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',event=>{event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('deadline-rescue-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
