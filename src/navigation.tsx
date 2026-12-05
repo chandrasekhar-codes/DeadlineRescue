@@ -1,6 +1,7 @@
 import * as React from 'react';
 import {createRoot} from 'react-dom/client';
 import {LiquidNavbar,NimbusIcons,type LiquidNavItem} from '@/components/ui/liquid-glass-navbar';
+import '@/styles/interface-glass.css';
 const pages=['dashboard','tasks','calendar','capture','resources','insights','settings'];
 const icon=(body:React.ReactNode)=><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{body}</svg>;
 const items:LiquidNavItem[]=[{label:'Home',icon:NimbusIcons.home,fx:'glow'},{label:'Deadlines',icon:icon(<><rect x="5" y="4" width="14" height="17" rx="2"/><path d="m8 13 2 2 5-5M9 3h6"/></>),fx:'pop'},{label:'Calendar',icon:icon(<><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4m8-4v4"/></>),fx:'pop'},{label:'Capture',icon:NimbusIcons.plane,fx:'pop'},{label:'Resources',icon:icon(<><path d="M6 3h12v18l-6-4-6 4Z"/></>),fx:'pop'},{label:'Insights',icon:icon(<><path d="M4 20V4m0 16h16M8 16v-4m4 4V8m4 8V5"/></>),fx:'pop'},{label:'Settings',icon:icon(<><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/></>),fx:'pop'}];
